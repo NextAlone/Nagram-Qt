@@ -126,6 +126,8 @@ set(nagram_sources
     nagram/settings/compose.cpp
 	nagram/settings/config.cpp
     nagram/settings/cloud_sync.cpp
+    nagram/core/cloud_storage.cpp
+    nagram/sync/cloud_storage.cpp
     nagram/sync/model.cpp
     nagram/sync/saved_messages.cpp
     nagram/sync/service.cpp

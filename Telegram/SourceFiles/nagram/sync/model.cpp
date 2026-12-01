@@ -54,6 +54,26 @@ constexpr auto kHashLength = 64;
 		QCryptographicHash::Sha256).toHex();
 }
 
+[[nodiscard]] QString CarrierKey() {
+	return QStringLiteral("carrier");
+}
+
+[[nodiscard]] QString CloudStorageName() {
+	return QStringLiteral("cloudStorage");
+}
+
+[[nodiscard]] QString ChunkPrefix() {
+	return QStringLiteral("nagram_sync_");
+}
+
+[[nodiscard]] std::optional<quint64> Decimal(QStringView text) {
+	auto ok = false;
+	const auto value = text.toULongLong(&ok);
+	return (ok && QString::number(value) == text)
+		? std::make_optional(quint64(value))
+		: std::nullopt;
+}
+
 [[nodiscard]] QStringList StateKeys() {
 	return {
 		QStringLiteral("version"),
@@ -167,9 +187,14 @@ Action Decide(
 }
 
 std::optional<State> ParseState(const QByteArray &raw) {
-	const auto object = ParseOwnedJson(raw, StateKeys());
+	auto carrier = Carrier::SavedMessages;
+	auto object = ParseOwnedJson(raw, StateKeys());
 	if (!object) {
-		return std::nullopt;
+		object = ParseOwnedJson(raw, StateKeys() << CarrierKey());
+		if (!object || object->value(CarrierKey()) != CloudStorageName()) {
+			return std::nullopt;
+		}
+		carrier = Carrier::CloudStorage;
 	}
 	const auto user = DecimalId(object->value(QStringLiteral("user")));
 	const auto message = DecimalId(
@@ -186,6 +211,7 @@ std::optional<State> ParseState(const QByteArray &raw) {
 	}
 	return State{
 		.user = *user,
+		.carrier = carrier,
 		.messageId = *message,
 		.hash = hash.toString().toLatin1(),
 		.updatedAt = *updatedAt,
@@ -199,11 +225,121 @@ QByteArray SerializeState(const State &state) {
 		QString::number(state.messageId));
 	object.insert(QStringLiteral("hash"), QString::fromLatin1(state.hash));
 	object.insert(QStringLiteral("updatedAt"), double(state.updatedAt));
+	if (state.carrier == Carrier::CloudStorage) {
+		object.insert(CarrierKey(), CloudStorageName());
+	}
 	return QJsonDocument(object).toJson(QJsonDocument::Compact);
 }
 
 bool ValidState(const QByteArray &raw) {
 	return raw.isEmpty() || ParseState(raw).has_value();
+}
+
+bool ValidCarrier(const int &value) {
+	return (value == kCarrierDefault)
+		|| (value == kCarrierCloudStorage)
+		|| (value == kCarrierSavedMessages);
+}
+
+Carrier ResolveCarrier(int chosen, const std::optional<State> &state) {
+	if (chosen == kCarrierCloudStorage) {
+		return Carrier::CloudStorage;
+	} else if (chosen == kCarrierSavedMessages) {
+		return Carrier::SavedMessages;
+	}
+	return (state && state->carrier == Carrier::SavedMessages)
+		? Carrier::SavedMessages
+		: Carrier::CloudStorage;
+}
+
+QString ManifestKey() {
+	return QStringLiteral("nagram_sync");
+}
+
+QString ChunkKey(quint64 id, int index) {
+	return ChunkPrefix()
+		+ QString::number(id)
+		+ QChar(u'_')
+		+ QString::number(index);
+}
+
+std::optional<ChunkRef> ParseChunkKey(const QString &key) {
+	const auto prefix = ChunkPrefix();
+	if (!key.startsWith(prefix)) {
+		return std::nullopt;
+	}
+	const auto rest = QStringView(key).mid(prefix.size());
+	const auto split = rest.indexOf(QChar(u'_'));
+	const auto id = Decimal(rest.left(std::max(split, qsizetype(0))));
+	const auto index = Decimal(rest.mid(split + 1));
+	return (split > 0 && id && *id && index && *index < kMaxChunks)
+		? std::make_optional(ChunkRef{ *id, int(*index) })
+		: std::nullopt;
+}
+
+QString SerializeManifest(const Manifest &manifest) {
+	return QString::number(kVersion)
+		+ QChar(u':')
+		+ QString::number(manifest.id)
+		+ QChar(u':')
+		+ QString::number(manifest.count);
+}
+
+std::optional<Manifest> ParseManifest(const QString &value) {
+	const auto parts = QStringView(value).split(QChar(u':'));
+	if (parts.size() != 3 || Decimal(parts[0]) != quint64(kVersion)) {
+		return std::nullopt;
+	}
+	const auto id = Decimal(parts[1]);
+	const auto count = Decimal(parts[2]);
+	return (id && *id && count && *count && *count <= kMaxChunks)
+		? std::make_optional(Manifest{ *id, int(*count) })
+		: std::nullopt;
+}
+
+QStringList EncodeChunks(const QByteArray &data) {
+	const auto encoded = QString::fromLatin1(qCompress(data, 9).toBase64(
+		QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
+	auto result = QStringList();
+	if (data.isEmpty()
+		|| data.size() > kMaxBackupBytes
+		|| encoded.size() > qsizetype(kChunkLength) * kMaxChunks) {
+		return result;
+	}
+	for (auto from = qsizetype(0); from < encoded.size();) {
+		result.push_back(encoded.mid(from, kChunkLength));
+		from += kChunkLength;
+	}
+	return result;
+}
+
+std::optional<QByteArray> DecodeChunks(const QStringList &chunks) {
+	auto joined = QByteArray();
+	for (const auto &chunk : chunks) {
+		if (chunk.isEmpty() || chunk.size() > kChunkLength) {
+			return std::nullopt;
+		}
+		joined.append(chunk.toLatin1());
+	}
+	const auto decoded = QByteArray::fromBase64Encoding(
+		joined,
+		QByteArray::Base64UrlEncoding | QByteArray::AbortOnBase64DecodingErrors);
+	if (!decoded || decoded.decoded.size() <= 4) {
+		return std::nullopt;
+	}
+	// qCompress starts with the big-endian size of the original data.
+	const auto &packed = decoded.decoded;
+	auto size = quint32(0);
+	for (auto i = 0; i != 4; ++i) {
+		size = (size << 8) | uchar(packed[i]);
+	}
+	if (!size || size > quint32(kMaxBackupBytes)) {
+		return std::nullopt;
+	}
+	const auto result = qUncompress(packed);
+	return (result.size() == qsizetype(size))
+		? std::make_optional(result)
+		: std::nullopt;
 }
 
 std::vector<quint64> SupersededBackups(

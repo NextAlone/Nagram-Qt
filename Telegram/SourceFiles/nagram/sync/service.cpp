@@ -22,6 +22,14 @@ struct Entry {
 	return result;
 }
 
+[[nodiscard]] std::optional<State> OwnedState(
+		not_null<Main::Session*> session) {
+	const auto parsed = ParseState(ForAccount(session).Get(kState));
+	return (parsed && parsed->user == session->userId().bare)
+		? parsed
+		: std::nullopt;
+}
+
 [[nodiscard]] Error FromBackend(BackendError error) {
 	switch (error) {
 	case BackendError::None: return Error::None;
@@ -49,12 +57,12 @@ struct Entry {
 
 Service::Service(not_null<Main::Session*> session)
 : _session(session)
-, _backend(MakeSavedMessagesBackend(session))
 , _autoTimer([=] { autoRun(); })
 , _autoTimeout([=] {
 	cancel();
 	autoFinish(Error::Timeout);
 }) {
+	refresh();
 }
 
 Service::~Service() = default;
@@ -77,15 +85,32 @@ Service *Service::Find(not_null<Main::Session*> session) {
 	return nullptr;
 }
 
+Carrier Service::CarrierFor(not_null<Main::Session*> session) {
+	return ResolveCarrier(
+		ForAccount(session).Get(kCarrier),
+		OwnedState(session));
+}
+
+void Service::refresh() {
+	const auto carrier = CarrierFor(_session);
+	if (_backend && _carrier == carrier) {
+		return;
+	}
+	_carrier = carrier;
+	_remoteId = 0;
+	_remoteIds.clear();
+	_backend = (carrier == Carrier::CloudStorage)
+		? MakeCloudStorageBackend(_session)
+		: MakeSavedMessagesBackend(_session);
+}
+
 bool Service::busy() const {
 	return _busy;
 }
 
 std::optional<State> Service::state() const {
-	const auto parsed = ParseState(ForAccount(_session).Get(kState));
-	return (parsed && parsed->user == _session->userId().bare)
-		? parsed
-		: std::nullopt;
+	const auto parsed = OwnedState(_session);
+	return (parsed && parsed->carrier == _carrier) ? parsed : std::nullopt;
 }
 
 void Service::save(
@@ -94,6 +119,7 @@ void Service::save(
 		qint64 updatedAt) {
 	Expects(ForAccount(_session).Set(kState, SerializeState({
 		.user = _session->userId().bare,
+		.carrier = _carrier,
 		.messageId = messageId,
 		.hash = hash,
 		.updatedAt = updatedAt,
@@ -121,7 +147,9 @@ void Service::setAuto(bool enabled) {
 		}
 		return;
 	}
-	ForDevice().changes(
+	rpl::merge(
+		ForDevice().changes() | rpl::to_empty,
+		ForAccount(_session).Value(kCarrier) | rpl::skip(1) | rpl::to_empty
 	) | rpl::on_next([=] {
 		autoSchedule(kAutoDebounceSeconds);
 	}, _autoLifetime);
@@ -192,6 +220,7 @@ void Service::check(Fn<void(Checked)> done) {
 		done({ .error = Error::Busy });
 		return;
 	}
+	refresh();
 	const auto exported = Exchange::Export(
 		ForDevice(),
 		RegisteredOptions(),
@@ -244,6 +273,7 @@ void Service::upload(Fn<void(Error)> done) {
 		done(Error::Busy);
 		return;
 	}
+	refresh();
 	const auto exported = Exchange::Export(
 		ForDevice(),
 		RegisteredOptions(),
@@ -282,6 +312,7 @@ void Service::removeRemote(Fn<void(Error)> done) {
 		done(Error::Busy);
 		return;
 	}
+	refresh();
 	const auto known = state();
 	_busy = true;
 	_backend->fetch(known ? known->messageId : 0, [=](Fetched fetched) {
@@ -293,6 +324,12 @@ void Service::removeRemote(Fn<void(Error)> done) {
 		_backend->remove(fetched.all);
 		_remoteId = 0;
 		_remoteIds.clear();
+		// Without a state the default would stop meaning Saved Messages.
+		Expects(ForAccount(_session).Set(
+			kCarrier,
+			(_carrier == Carrier::CloudStorage)
+				? kCarrierCloudStorage
+				: kCarrierSavedMessages));
 		Expects(ForAccount(_session).Set(kState, QByteArray()));
 		done(Error::None);
 	});

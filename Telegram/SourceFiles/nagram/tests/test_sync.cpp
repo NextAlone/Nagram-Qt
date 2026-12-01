@@ -676,6 +676,125 @@ void TestLocalOnlyList() {
 		"local-only settings must stay in the local file export");
 }
 
+void TestCarrier() {
+	using namespace Nagram::Sync;
+
+	const auto hash = PayloadHash(R"({"version":1,"options":{}})");
+	const auto legacy = State{ .user = kUser, .hash = hash };
+	const auto cloud = State{
+		.user = kUser,
+		.carrier = Carrier::CloudStorage,
+		.messageId = 77,
+		.hash = hash,
+	};
+	const auto parsed = ParseState(SerializeState(cloud));
+	Require(parsed
+		&& parsed->carrier == Carrier::CloudStorage
+		&& parsed->messageId == 77,
+		"cloud storage state round trip");
+	Require(!Object(SerializeState(legacy)).contains(
+			QString::fromLatin1("carrier"))
+		&& ParseState(SerializeState(legacy))->carrier
+			== Carrier::SavedMessages,
+		"a Saved Messages state must keep the format older builds read");
+	auto unknown = Object(SerializeState(cloud));
+	unknown.insert(QString::fromLatin1("carrier"), QString::fromLatin1("x"));
+	Require(!ValidState(Json(unknown)), "an unknown carrier was accepted");
+
+	Require(ResolveCarrier(kCarrierDefault, std::nullopt)
+			== Carrier::CloudStorage
+		&& ResolveCarrier(kCarrierDefault, cloud) == Carrier::CloudStorage
+		&& ResolveCarrier(kCarrierDefault, legacy)
+			== Carrier::SavedMessages,
+		"the default must keep an existing Saved Messages backup in use");
+	Require(ResolveCarrier(kCarrierCloudStorage, legacy)
+			== Carrier::CloudStorage
+		&& ResolveCarrier(kCarrierSavedMessages, cloud)
+			== Carrier::SavedMessages,
+		"an explicit choice must win over the state");
+	Require(ValidCarrier(kCarrierDefault)
+		&& ValidCarrier(kCarrierCloudStorage)
+		&& ValidCarrier(kCarrierSavedMessages)
+		&& !ValidCarrier(3)
+		&& !ValidCarrier(-1),
+		"carrier option range");
+}
+
+void TestChunks() {
+	using namespace Nagram::Sync;
+
+	Require(ManifestKey() == QString::fromLatin1("nagram_sync")
+		&& ChunkKey(42, 3) == QString::fromLatin1("nagram_sync_42_3"),
+		"cloud storage key names");
+	const auto chunk = ParseChunkKey(ChunkKey(42, 3));
+	Require(chunk && chunk->id == 42 && chunk->index == 3,
+		"chunk key round trip");
+	for (const auto key : {
+		"nagram_sync",
+		"nagram_sync_",
+		"nagram_sync_42",
+		"nagram_sync_0_1",
+		"nagram_sync_42_",
+		"nagram_sync_42_01",
+		"nagram_sync_42_256",
+		"nagram_sync_42_1_2",
+		"neko_settings_1",
+	}) {
+		Require(!ParseChunkKey(QString::fromLatin1(key)),
+			"a foreign key was taken for a backup chunk");
+	}
+
+	const auto manifest = ParseManifest(SerializeManifest({ 42, 3 }));
+	Require(manifest && manifest->id == 42 && manifest->count == 3,
+		"manifest round trip");
+	for (const auto value : {
+		"",
+		"3",
+		"2:42:3",
+		"1:0:3",
+		"1:42:0",
+		"1:42:257",
+		"1:42:3:4",
+		"1:42:x",
+	}) {
+		Require(!ParseManifest(QString::fromLatin1(value)),
+			"a damaged manifest was accepted");
+	}
+
+	auto data = QByteArray();
+	for (auto i = 0; i != 20000; ++i) {
+		data.append(QByteArray::number(i * 7919));
+	}
+	const auto chunks = EncodeChunks(data);
+	Require(chunks.size() > 1 && chunks.size() <= kMaxChunks,
+		"a large backup must take several chunks");
+	for (const auto &part : chunks) {
+		Require(!part.isEmpty() && part.size() <= kChunkLength,
+			"a chunk exceeds the cloud storage value limit");
+		for (const auto ch : part) {
+			Require(ch.unicode() < 128, "a chunk must be plain ASCII");
+		}
+	}
+	Require(DecodeChunks(chunks) == data, "chunks round trip");
+	Require(DecodeChunks(EncodeChunks("{}")) == QByteArray("{}"),
+		"a small backup round trip");
+
+	auto missing = chunks;
+	missing.removeLast();
+	auto empty = chunks;
+	empty[0] = QString();
+	auto changed = chunks;
+	changed[0][10] = (changed[0][10] == QChar(u'A')) ? u'B' : u'A';
+	Require(!DecodeChunks(missing)
+		&& !DecodeChunks(empty)
+		&& !DecodeChunks(changed)
+		&& !DecodeChunks({})
+		&& !DecodeChunks({ QString::fromLatin1("not base64!") }),
+		"damaged chunks were accepted");
+	Require(EncodeChunks(QByteArray()).isEmpty(),
+		"an empty backup must not be stored");
+}
+
 } // namespace
 
 void TestSync() {
@@ -685,6 +804,8 @@ void TestSync() {
 	TestDecision();
 	TestSupersededBackups();
 	TestState();
+	TestCarrier();
+	TestChunks();
 	TestAllowlist();
 	TestLocalOnlyList();
 	std::cout << "PASS: Nagram cloud backup" << std::endl;

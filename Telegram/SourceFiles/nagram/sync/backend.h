@@ -48,5 +48,7 @@ public:
 
 [[nodiscard]] std::unique_ptr<Backend> MakeSavedMessagesBackend(
 	not_null<Main::Session*> session);
+[[nodiscard]] std::unique_ptr<Backend> MakeCloudStorageBackend(
+	not_null<Main::Session*> session);
 
 } // namespace Nagram::Sync

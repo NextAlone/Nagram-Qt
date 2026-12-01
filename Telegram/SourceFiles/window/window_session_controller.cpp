@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "nagram/chats/reading_position.h"
 #include "nagram/chats/folders.h"
 #include "nagram/privacy/protection.h"
+#include "nagram/settings/cloud_sync.h"
 
 #include "api/api_cloud_password.h"
 #include "api/api_text_entities.h"
@@ -1760,6 +1761,7 @@ SessionController::SessionController(
 	Nagram::Chats::WatchReadingPositions(this);
 	Nagram::Chats::WatchFolders(this);
 	Nagram::Privacy::WatchRestrictions(this);
+	if (_isPrimary) Nagram::OfferCloudSyncCarrier(this);
 
 	// WHY: the window keeps a raw pointer to its root topic or sublist, and
 	// subscribing before its sections lets this close destroy their later

@@ -36,6 +36,8 @@ public:
 
 	[[nodiscard]] static Service &For(not_null<Main::Session*> session);
 	[[nodiscard]] static Service *Find(not_null<Main::Session*> session);
+	[[nodiscard]] static Carrier CarrierFor(
+		not_null<Main::Session*> session);
 
 	[[nodiscard]] bool busy() const;
 	void check(Fn<void(Checked)> done);
@@ -52,11 +54,13 @@ private:
 	void autoRun();
 	void autoFinish(Error error);
 
+	void refresh();
 	[[nodiscard]] std::optional<State> state() const;
 	void save(quint64 messageId, const QByteArray &hash, qint64 updatedAt);
 
 	const not_null<Main::Session*> _session;
-	const std::unique_ptr<Backend> _backend;
+	Carrier _carrier = Carrier::CloudStorage;
+	std::unique_ptr<Backend> _backend;
 	bool _busy = false;
 	quint64 _remoteId = 0;
 	std::vector<quint64> _remoteIds;

@@ -3,22 +3,28 @@
 #include "nagram/settings/config.h"
 #include "nagram/sync/service.h"
 
+#include "base/call_delayed.h"
 #include "base/unixtime.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/layers/generic_box.h"
+#include "ui/widgets/checkbox.h"
 #include "ui/widgets/labels.h"
 #include "window/window_session_controller.h"
 #include "styles/style_layers.h"
+#include "styles/style_settings.h"
 
 namespace Nagram {
 namespace {
 
 using Sync::Action;
+using Sync::Carrier;
 using Sync::Checked;
 using Sync::Error;
 using Sync::Service;
+
+constexpr auto kOfferDelay = crl::time(1500);
 
 struct Progress {
 	base::weak_ptr<Service> service;
@@ -44,6 +50,44 @@ struct Progress {
 		return tr::lng_nagram_sync_remote_newer(tr::now);
 	}
 	Unexpected("Sync error.");
+}
+
+[[nodiscard]] rpl::producer<Carrier> CarrierValue(
+		not_null<Main::Session*> session) {
+	return rpl::combine(
+		ForAccount(session).Value(Sync::kCarrier),
+		ForAccount(session).Value(Sync::kState)
+	) | rpl::map([=] {
+		return Service::CarrierFor(session);
+	}) | rpl::distinct_until_changed();
+}
+
+[[nodiscard]] QString CarrierName(Carrier carrier) {
+	return (carrier == Carrier::CloudStorage)
+		? tr::lng_nagram_sync_carrier_cloud(tr::now)
+		: tr::lng_nagram_sync_carrier_saved(tr::now);
+}
+
+bool SetCarrier(
+		not_null<Window::SessionController*> controller,
+		Carrier carrier) {
+	const auto session = &controller->session();
+	const auto service = Service::Find(session);
+	if (service && service->busy()) {
+		controller->showToast(ErrorText(Error::Busy));
+		return false;
+	}
+	Expects(ForAccount(session).Set(
+		Sync::kCarrier,
+		(carrier == Carrier::CloudStorage)
+			? Sync::kCarrierCloudStorage
+			: Sync::kCarrierSavedMessages));
+	return true;
+}
+
+[[nodiscard]] bool OfferNeeded(not_null<Main::Session*> session) {
+	return (ForAccount(session).Get(Sync::kCarrier) == Sync::kCarrierDefault)
+		&& (Service::CarrierFor(session) == Carrier::SavedMessages);
 }
 
 [[nodiscard]] std::shared_ptr<Progress> ShowProgress(
@@ -256,11 +300,15 @@ void DeleteCloudBackup(not_null<Window::SessionController*> controller) {
 
 rpl::producer<QString> CloudSyncStatus(not_null<Main::Session*> session) {
 	const auto user = session->userId().bare;
-	auto last = ForAccount(session).Value(
-		Sync::kState
-	) | rpl::map([=](const QByteArray &raw) {
+	auto last = rpl::combine(
+		ForAccount(session).Value(Sync::kState),
+		CarrierValue(session)
+	) | rpl::map([=](const QByteArray &raw, Carrier carrier) {
 		const auto state = Sync::ParseState(raw);
-		return (state && state->user == user && state->updatedAt)
+		return (state
+			&& state->user == user
+			&& state->carrier == carrier
+			&& state->updatedAt)
 			? tr::lng_nagram_sync_last(
 				tr::now,
 				lt_date,
@@ -296,6 +344,71 @@ void SetCloudSyncAuto(not_null<Main::Session*> session, bool enabled) {
 	Expects(ForAccount(session).Set(Sync::kAutoOwner, enabled
 		? QString::number(session->userId().bare)
 		: QString()));
+}
+
+rpl::producer<QString> CloudSyncCarrierLabel(
+		not_null<Main::Session*> session) {
+	return CarrierValue(session) | rpl::map(CarrierName);
+}
+
+void ChooseCloudSyncCarrier(
+		not_null<Window::SessionController*> controller) {
+	controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+		box->setTitle(tr::lng_nagram_sync_carrier());
+		const auto list = { Carrier::CloudStorage, Carrier::SavedMessages };
+		const auto group = std::make_shared<Ui::RadioenumGroup<Carrier>>(
+			Service::CarrierFor(&controller->session()));
+		for (const auto carrier : list) {
+			box->addRow(object_ptr<Ui::Radioenum<Carrier>>(
+				box,
+				group,
+				carrier,
+				CarrierName(carrier),
+				st::settingsSendType),
+				st::settingsSendTypePadding);
+		}
+		box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			tr::lng_nagram_sync_carrier_about(),
+			st::boxDividerLabel));
+		group->setChangedCallback(crl::guard(controller, [=](Carrier value) {
+			SetCarrier(controller, value);
+			box->closeBox();
+		}));
+		box->addButton(tr::lng_close(), [=] { box->closeBox(); });
+	}));
+}
+
+void OfferCloudSyncCarrier(
+		not_null<Window::SessionController*> controller) {
+	if (!OfferNeeded(&controller->session())) {
+		return;
+	}
+	base::call_delayed(kOfferDelay, controller, [=] {
+		if (!OfferNeeded(&controller->session())) {
+			return;
+		}
+		controller->show(Box([=](not_null<Ui::GenericBox*> box) {
+			box->setTitle(tr::lng_nagram_sync_offer_title());
+			box->addRow(object_ptr<Ui::FlatLabel>(
+				box,
+				tr::lng_nagram_sync_offer_text(),
+				st::boxLabel));
+			const auto choose = [=](Carrier carrier) {
+				return crl::guard(controller, [=] {
+					if (SetCarrier(controller, carrier)) {
+						box->closeBox();
+					}
+				});
+			};
+			box->addButton(
+				tr::lng_nagram_sync_offer_cloud(),
+				choose(Carrier::CloudStorage));
+			box->addButton(
+				tr::lng_nagram_sync_offer_saved(),
+				choose(Carrier::SavedMessages));
+		}));
+	});
 }
 
 void AttachCloudSync(not_null<Main::Session*> session) {

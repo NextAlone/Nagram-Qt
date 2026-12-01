@@ -44,6 +44,8 @@ S31（配置的 load/save/reset/validate 生命周期）不是独立功能：本
 
 后端抽象为 `nagram/sync/` 中的一个接口（上传、取回最新、删除旧备份），首个实现为收藏夹文件；备选后端在维护者提供机器人后另行提交。
 
+2026-12-02 更新：CloudStorage 后端已加入（`nagram/sync/cloud_storage.cpp`，底层是通用的 `nagram/core/cloud_storage.h`），机器人为 `@NextAloneBot`，方法名取自 Android 版的 `CloudStorageHelper`。两个载体并存，由用户选择，新安装默认用 CloudStorage。细节见 [设置页](settings-page.md) 的 J12。
+
 #### 数据格式与版本
 
 文件名固定 `nagram-sync-v1.json`，说明文字固定 `#nagram_sync`。内容：

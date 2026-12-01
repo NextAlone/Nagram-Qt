@@ -20,5 +20,9 @@ void DeleteCloudBackup(not_null<Window::SessionController*> controller);
 	not_null<Main::Session*> session);
 void SetCloudSyncAuto(not_null<Main::Session*> session, bool enabled);
 void AttachCloudSync(not_null<Main::Session*> session);
+[[nodiscard]] rpl::producer<QString> CloudSyncCarrierLabel(
+	not_null<Main::Session*> session);
+void ChooseCloudSyncCarrier(not_null<Window::SessionController*> controller);
+void OfferCloudSyncCarrier(not_null<Window::SessionController*> controller);
 
 } // namespace Nagram

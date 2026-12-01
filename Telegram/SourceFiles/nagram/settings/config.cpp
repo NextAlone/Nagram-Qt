@@ -298,6 +298,14 @@ const auto kMeta = BuildHelper({
 		.keywords = { u"backup"_q, u"sync"_q, u"cloud"_q },
 	});
 	builder.addButton({
+		.id = u"nagram/config/sync-carrier"_q,
+		.title = tr::lng_nagram_sync_carrier(),
+		.st = &st::settingsButtonNoIcon,
+		.label = CloudSyncCarrierLabel(builder.session()),
+		.onClick = [=] { ChooseCloudSyncCarrier(controller); },
+		.keywords = { u"backup"_q, u"storage"_q, u"saved"_q, u"cloud"_q },
+	});
+	builder.addButton({
 		.id = u"nagram/config/sync-backup"_q,
 		.title = tr::lng_nagram_sync_backup(),
 		.st = &st::settingsButtonNoIcon,
