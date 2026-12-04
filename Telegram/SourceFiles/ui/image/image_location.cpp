@@ -613,7 +613,10 @@ bool operator==(const StorageFileLocation &a, const StorageFileLocation &b) {
 			&& (a._volumeId == b._volumeId)
 			&& (a._localId == b._localId)
 			&& (a._id == b._id)
-			&& (a._sizeLetter == b._sizeLetter);
+			&& (a._sizeLetter == b._sizeLetter)
+			&& (a._accessHash == b._accessHash)
+			&& (a._inMessagePeerId == b._inMessagePeerId)
+			&& (a._inMessageId == b._inMessageId);
 
 	case Type::StickerSetThumb:
 		return (a._dcId == b._dcId)
@@ -666,13 +669,19 @@ bool operator<(const StorageFileLocation &a, const StorageFileLocation &b) {
 			a._sizeLetter,
 			a._localId,
 			a._volumeId,
-			a._dcId)
+			a._dcId,
+			a._accessHash,
+			a._inMessagePeerId,
+			a._inMessageId)
 			< std::tie(
 				b._id,
 				b._sizeLetter,
 				b._localId,
 				b._volumeId,
-				b._dcId);
+				b._dcId,
+				b._accessHash,
+				b._inMessagePeerId,
+				b._inMessageId);
 
 	case Type::StickerSetThumb:
 		return std::tie(a._id, a._localId, a._volumeId, a._dcId)

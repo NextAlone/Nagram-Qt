@@ -66,7 +66,11 @@ public:
 	[[nodiscard]] bool loading() const;
 	[[nodiscard]] bool failed() const;
 	[[nodiscard]] bool loadedOnce() const;
-	void load(not_null<Main::Session*> session, FileOrigin origin);
+	void clearFailed();
+	void load(
+		not_null<Main::Session*> session,
+		FileOrigin origin,
+		Fn<void(bool)> fail = nullptr);
 	[[nodiscard]] const ImageLocation &location() const;
 	[[nodiscard]] int byteSize() const;
 

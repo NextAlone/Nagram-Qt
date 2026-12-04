@@ -96,7 +96,14 @@ bool CloudImage::loadedOnce() const {
 	return (_file.flags & CloudFile::Flag::Loaded);
 }
 
-void CloudImage::load(not_null<Main::Session*> session, FileOrigin origin) {
+void CloudImage::clearFailed() {
+	_file.flags &= ~CloudFile::Flag::Failed;
+}
+
+void CloudImage::load(
+		not_null<Main::Session*> session,
+		FileOrigin origin,
+		Fn<void(bool)> fail) {
 	const auto autoLoading = false;
 	const auto finalCheck = [=] {
 		if (const auto active = activeView()) {
@@ -117,7 +124,8 @@ void CloudImage::load(not_null<Main::Session*> session, FileOrigin origin) {
 		autoLoading,
 		kImageCacheTag,
 		finalCheck,
-		done);
+		done,
+		std::move(fail));
 }
 
 const ImageLocation &CloudImage::location() const {
