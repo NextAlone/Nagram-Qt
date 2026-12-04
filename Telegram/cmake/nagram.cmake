@@ -47,6 +47,7 @@ set(nagram_sources
     nagram/chats/contacts.cpp
     nagram/chats/folders.cpp
     nagram/chats/managed_folders.cpp
+    nagram/chats/userpic_recovery.cpp
     nagram/interface/roundness.cpp
     nagram/settings/interface.cpp
     nagram/settings/restart.cpp

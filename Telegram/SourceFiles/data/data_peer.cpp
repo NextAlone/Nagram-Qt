@@ -6,6 +6,7 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "data/data_peer.h"
+#include "nagram/chats/userpic_recovery.h"
 #include "nagram/interface/roundness.h"
 #include "nagram/privacy/alias.h"
 #include "nagram/privacy/protection.h"
@@ -61,107 +62,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 namespace {
 
 constexpr auto kUpdateFullPeerTimeout = crl::time(5000); // Not more than once in 5 seconds.
-constexpr auto kUserpicFailedRefreshTimeout = 5 * 60 * crl::time(1000);
 constexpr auto kUserpicSize = 160;
 
 using UpdateFlag = Data::PeerUpdate::Flag;
-
-struct UserpicRefreshState {
-	PhotoId failedPhotoId = 0;
-	crl::time lastRefresh = 0;
-	bool retryAfterFull = false;
-};
-
-using UserpicRefreshMap = base::flat_map<PeerId, UserpicRefreshState>;
-
-[[nodiscard]] base::flat_map<
-	not_null<Main::Session*>,
-	std::unique_ptr<UserpicRefreshMap>> &UserpicRefreshMaps() {
-	static auto result = base::flat_map<
-		not_null<Main::Session*>,
-		std::unique_ptr<UserpicRefreshMap>>();
-	return result;
-}
-
-[[nodiscard]] UserpicRefreshMap *FindUserpicRefreshStates(
-		not_null<Main::Session*> session) {
-	auto &maps = UserpicRefreshMaps();
-	const auto i = maps.find(session);
-	return (i != end(maps)) ? i->second.get() : nullptr;
-}
-
-[[nodiscard]] UserpicRefreshMap &EnsureUserpicRefreshStates(
-		not_null<Main::Session*> session) {
-	if (const auto existing = FindUserpicRefreshStates(session)) {
-		return *existing;
-	}
-	const auto result = UserpicRefreshMaps().emplace(
-		session,
-		std::make_unique<UserpicRefreshMap>()).first->second.get();
-	session->lifetime().add([session] {
-		UserpicRefreshMaps().remove(session);
-	});
-	return *result;
-}
-
-void HandleUserpicLoadFailed(
-		not_null<PeerData*> peer,
-		PhotoId failedPhotoId,
-		const ImageLocation &failedLocation) {
-	if (!peer->hasUserpic()
-		|| !failedPhotoId
-		|| peer->userpicPhotoUnknown()
-		|| peer->userpicPhotoId() != failedPhotoId
-		|| peer->userpicLocation() != failedLocation) {
-		return;
-	}
-	if (const auto active = peer->activeUserpicView().cloud
-		; active && !active->isNull()) {
-		return;
-	}
-	if (const auto user = peer->asUser(); user && user->isInaccessible()) {
-		return;
-	} else if (const auto chat = peer->asChat()
-		; chat && (chat->isForbidden() || chat->isDeactivated())) {
-		return;
-	} else if (const auto channel = peer->asChannel()
-		; channel && channel->isForbidden()) {
-		return;
-	}
-	auto &state = EnsureUserpicRefreshStates(&peer->session())[peer->id];
-	const auto now = crl::now();
-	if (state.failedPhotoId == failedPhotoId
-		&& state.lastRefresh
-		&& now < state.lastRefresh + kUserpicFailedRefreshTimeout) {
-		return;
-	}
-	state.failedPhotoId = failedPhotoId;
-	state.lastRefresh = now;
-	state.retryAfterFull = true;
-	peer->session().api().requestFullPeer(peer);
-}
-
-void LoadUserpicWithRecovery(
-		not_null<const PeerData*> peer,
-		Data::CloudImage &userpic,
-		Data::FileOrigin origin) {
-	const auto failedPhotoId = peer->userpicPhotoId();
-	const auto failedLocation = userpic.location();
-	const auto weak = base::make_weak(&peer->session());
-	const auto peerId = peer->id;
-	userpic.load(&peer->session(), origin, [=](bool) {
-		crl::on_main(weak, [=] {
-			if (const auto strong = weak.get()) {
-				if (const auto loaded = strong->data().peerLoaded(peerId)) {
-					HandleUserpicLoadFailed(
-						loaded,
-						failedPhotoId,
-						failedLocation);
-				}
-			}
-		});
-	});
-}
 
 [[nodiscard]] const std::vector<QString> &IgnoredReasons(
 		not_null<Main::Session*> session) {
@@ -498,11 +401,7 @@ void PeerData::setUserpic(
 		bool hasVideo) {
 	_userpicPhotoId = photoId;
 	_userpicHasVideo = hasVideo ? 1 : 0;
-	if (const auto states = FindUserpicRefreshStates(&session())) {
-		if (const auto i = states->find(id); i != end(*states)) {
-			i->second.retryAfterFull = false;
-		}
-	}
+	Nagram::Chats::ClearUserpicRefreshRetry(this);
 	_userpic.set(&session(), ImageWithLocation{ .location = location });
 }
 
@@ -524,7 +423,10 @@ QImage *PeerData::userpicCloudImage(Ui::PeerUserpicView &view) const {
 	if (!_userpic.isCurrentView(view.cloud)) {
 		if (!_userpic.empty()) {
 			view.cloud = _userpic.createView();
-			LoadUserpicWithRecovery(this, _userpic, userpicOrigin());
+			_userpic.load(
+				&session(),
+				userpicOrigin(),
+				Nagram::Chats::MakeUserpicLoadFailHandler(this, _userpic.location()));
 		} else {
 			view.cloud = nullptr;
 		}
@@ -534,7 +436,10 @@ QImage *PeerData::userpicCloudImage(Ui::PeerUserpicView &view) const {
 		&& !_userpic.empty()
 		&& !_userpic.loading()
 		&& !_userpic.failed()) {
-		LoadUserpicWithRecovery(this, _userpic, userpicOrigin());
+		_userpic.load(
+			&session(),
+			userpicOrigin(),
+			Nagram::Chats::MakeUserpicLoadFailHandler(this, _userpic.location()));
 	}
 	if (const auto image = view.cloud.get(); image && !image->isNull()) {
 		_userpicEmpty = nullptr;
@@ -575,7 +480,10 @@ void PeerData::paintUserpic(
 }
 
 void PeerData::loadUserpic() {
-	LoadUserpicWithRecovery(this, _userpic, userpicOrigin());
+	_userpic.load(
+		&session(),
+		userpicOrigin(),
+		Nagram::Chats::MakeUserpicLoadFailHandler(this, _userpic.location()));
 }
 
 bool PeerData::hasUserpic() const {
@@ -591,7 +499,10 @@ Ui::PeerUserpicView PeerData::createUserpicView() {
 		return {};
 	}
 	auto result = _userpic.createView();
-	LoadUserpicWithRecovery(this, _userpic, userpicPhotoOrigin());
+	_userpic.load(
+		&session(),
+		userpicPhotoOrigin(),
+		Nagram::Chats::MakeUserpicLoadFailHandler(this, _userpic.location()));
 	return { .cloud = result };
 }
 
@@ -1302,15 +1213,11 @@ void PeerData::updateFullForced() {
 void PeerData::fullUpdated() {
 	_lastFullUpdate = crl::now();
 	setLoadedStatus(LoadedStatus::Full);
-	if (const auto states = FindUserpicRefreshStates(&session())) {
-		if (const auto i = states->find(id)
-			; i != end(*states) && i->second.retryAfterFull) {
-			i->second.retryAfterFull = false;
-			if (_userpic.failed() && !_userpic.empty()) {
-				_userpic.clearFailed();
-				session().changes().peerUpdated(this, UpdateFlag::Photo);
-			}
-		}
+	if (Nagram::Chats::ConsumeUserpicRefreshRetry(this)
+		&& _userpic.failed()
+		&& !_userpic.empty()) {
+		_userpic.clearFailed();
+		session().changes().peerUpdated(this, UpdateFlag::Photo);
 	}
 }
 
