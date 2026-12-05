@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/view/history_view_summary_header.h"
 #include "history/view/history_view_transcribe_button.h"
 #include "history/view/history_view_view_button.h" // ViewButton.
+#include "history/view/history_view_visit_actions.h"
 #include "history/history.h"
 #include "history/history_item_components.h"
 #include "history/history_item_helpers.h"
@@ -797,7 +798,8 @@ void Message::activateRichPagePreparedLink(
 			Core::App().iv().openWithIvPreferred(
 				controller,
 				target,
-				context.other);
+				context.other,
+				VisitIvShownCallback(context.other));
 		} else {
 			UrlClickHandler::Open(target, context.other);
 		}
@@ -2515,7 +2517,7 @@ void Message::paintCommentsButton(
 		p.setBrush(stm->msgFileBg);
 
 		{
-			PainterHighQualityEnabler hq(p);
+			auto hq = PainterHighQualityEnabler(p);
 			p.drawEllipse(style::rtlrect(left + views->replies.textWidth + st::mediaUnreadSkip, textTop + st::mediaUnreadTop, st::mediaUnreadSize, st::mediaUnreadSize, width));
 		}
 	}
@@ -6135,7 +6137,7 @@ void Message::drawRightAction(
 	p.setPen(Qt::NoPen);
 	p.setBrush(st->msgServiceBg());
 	{
-		PainterHighQualityEnabler hq(p);
+		auto hq = PainterHighQualityEnabler(p);
 		const auto rect = style::rtlrect(
 			left,
 			top,

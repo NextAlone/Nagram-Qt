@@ -430,18 +430,23 @@ object_ptr<Window::SectionWidget> Memento::createWidget(
 object_ptr<Ui::LayerWidget> Memento::createLayer(
 		not_null<Window::SessionController*> controller,
 		const QRect &geometry) {
+	if (opensLayer(geometry)
+		&& !Nagram::SettingsPane::KeepsInSection(
+			controller,
+			content()->section())) {
+		return object_ptr<LayerWidget>(controller, this);
+	}
+	return nullptr;
+}
+
+bool Memento::opensLayer(const QRect &geometry) const {
 	// A layer would leave the dying thread's section in the main column.
 	const auto pruning = ranges::any_of(_prunedThreads, [](const auto &weak) {
 		return !weak.empty();
 	});
-	const auto section = content()->section();
-	if (!pruning
+	return !pruning
 		&& !hasDyingContent()
-		&& geometry.width() >= LayerWidget::MinimalSupportedWidth()
-		&& !Nagram::SettingsPane::KeepsInSection(controller, section)) {
-		return object_ptr<LayerWidget>(controller, this);
-	}
-	return nullptr;
+		&& (geometry.width() >= LayerWidget::MinimalSupportedWidth());
 }
 
 std::vector<std::shared_ptr<ContentMemento>> Memento::takeStack() {
@@ -480,8 +485,8 @@ object_ptr<Window::SectionWidget> MoveMemento::createWidget(
 		parent,
 		controller,
 		wrap,
-		this);
-	result->setGeometry(geometry);
+		this,
+		geometry);
 	return result;
 }
 

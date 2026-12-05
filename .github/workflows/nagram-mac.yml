@@ -149,15 +149,8 @@ jobs:
         run: |
           bash "$REPO_NAME/tools/nagram/drop_superseded_caches.sh" "$LIBS_KEY"
 
-      # local/src/wallet_engine holds the generated wallet_engine.cpp, which
-      # cmake/external/wallet_engine compiles into the app: a build input that
-      # matches none of the extensions kept below. The tlottie and
-      # wallet-engine checkouts are the sources of the tdesktop_rust stage, so
-      # a cache without them restores a valid stage key and cannot rebuild the
-      # stage; only their cargo target trees are dropped. The expression is
-      # the one of the macOS job of canary.yml.
       - name: Free up some disk space.
-        run: find Libraries '(' '(' ! '(' -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name 'macos_toolchain.json' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path '*/tlottie/*' -o -path '*/wallet-engine/*' ')' ! -path '*/target/*' ')' -o -perm +111 ')' -type f ')' -o '(' -empty ! -path '*/tlottie/*' ! -path '*/wallet-engine/*' ')' ')' -delete
+        run: bash "$REPO_NAME/Telegram/build/prune_libraries.sh" Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name 'macos_toolchain.json' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111
 
       # The combined cache step saves only when the whole job succeeds, which
       # would lose hours of libraries to a later failure.

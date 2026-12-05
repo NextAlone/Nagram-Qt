@@ -8,6 +8,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/profile/info_profile_top_bar.h"
 #include "nagram/privacy/options.h"
 
+#include "api/api_news_feed.h"
 #include "api/api_peer_colors.h"
 #include "api/api_peer_photo.h"
 #include "api/api_statistics.h"
@@ -574,7 +575,12 @@ TopBar::TopBar(
 			_peer->session().changes().peerFlagsValue(
 				_peer,
 				Data::PeerUpdate::Flag::FullInfo
-					| Data::PeerUpdate::Flag::ChannelAmIn) | rpl::to_empty,
+					| Data::PeerUpdate::Flag::ChannelAmIn
+			) | rpl::to_empty,
+			Api::NewsAvailableValue(&_peer->session())
+				| rpl::skip(1)
+				| rpl::filter([=] { return _peer->isBroadcast(); })
+				| rpl::to_empty,
 			Nagram::ForDevice().Value(
 				Nagram::Privacy::kHideProfileGifts) | rpl::to_empty
 		) | rpl::on_next([=] {
@@ -1181,16 +1187,24 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
 		buttons.push_back(message);
 		_actions->add(message);
 	}
-	const auto canJoin = (!sublist && !topic && channel && !channel->amIn());
+	const auto notInChats = !sublist && !topic && channel && !channel->amIn();
+	const auto news = notInChats && Api::UsesNewsSubscription(channel);
+	const auto canJoin = notInChats && !(news && channel->inNews());
 	if (canJoin) {
+		const auto text = news
+			? tr::lng_profile_action_short_add_to_news(tr::now)
+			: tr::lng_profile_action_short_join(tr::now);
 		const auto join = Ui::CreateChild<TopBarActionButton>(
 			this,
-			tr::lng_profile_action_short_join(tr::now),
+			text,
 			st::infoProfileTopBarActionJoin);
 		join->setClickedCallback([=] {
-			channel->session().api().joinChannel(channel);
+			using Mode = ApiWrap::JoinChannelMode;
+			channel->session().api().joinChannel(
+				channel,
+				news ? Mode::News : Mode::Chats);
 		});
-		join->setAccessibleName(tr::lng_profile_action_short_join(tr::now));
+		join->setAccessibleName(text);
 		buttons.push_back(join);
 		_actions->add(join);
 	} else if (const auto channel = peer->monoforumBroadcast()) {
@@ -1461,7 +1475,7 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
 		return;
 	}
 	if (!topic
-		&& canJoin
+		&& notInChats
 		&& ((chat && !chat->amCreator() && !chat->hasAdminRights())
 			|| (channel
 				&& !channel->amCreator()
@@ -1481,7 +1495,7 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
 	if (chechMax()) {
 		return;
 	}
-	if (!canJoin && !topic && !sublist && (chat || channel)) {
+	if (!notInChats && !topic && !sublist && (chat || channel)) {
 		const auto leaveButton = Ui::CreateChild<TopBarActionButton>(
 			this,
 			tr::lng_profile_action_short_leave(tr::now),

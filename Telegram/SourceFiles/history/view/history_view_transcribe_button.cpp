@@ -341,7 +341,9 @@ bool TranscribeButton::hasLock() const {
 	if (_summarize) {
 		return transcribes->summary(_item).premiumRequired;
 	}
-	if (transcribes->freeFor(_item) || transcribes->trialsCount()) {
+	if (transcribes->onDevice(_item)
+		|| transcribes->freeFor(_item)
+		|| transcribes->trialsCount()) {
 		return false;
 	}
 	const auto until = transcribes->trialsRefreshAt();
@@ -388,8 +390,9 @@ ClickHandlerPtr TranscribeButton::link() {
 			}
 			return;
 		}
-		if (session->premium()) {
-			auto &transcribes = session->api().transcribes();
+		auto &transcribes = session->api().transcribes();
+		if (session->premium()
+			|| (!summarize && transcribes.onDevice(item))) {
 			return summarize
 				? transcribes.toggleSummary(item)
 				: transcribes.toggle(item);
