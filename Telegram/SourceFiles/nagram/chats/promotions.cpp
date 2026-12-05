@@ -9,6 +9,10 @@ bool HideSponsoredMessages() {
 	return ForDevice().Get(kHideSponsoredMessages);
 }
 
+rpl::producer<bool> HideSponsoredMessagesValue() {
+	return ForDevice().Value(kHideSponsoredMessages);
+}
+
 bool HideProxySponsor() {
 	return ForDevice().Get(kHideProxySponsor);
 }

@@ -35,6 +35,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
 #include "mainwindow.h"
+#include "nagram/chats/promotions.h"
 #include "ui/controls/swipe_handler.h"
 #include "ui/controls/swipe_handler_data.h"
 #include "ui/toast/toast.h"
@@ -355,6 +356,18 @@ void NewsList::subscribeToUpdates() {
 			addLiveItems(items);
 		}, _dataLifetime);
 	}
+
+	Nagram::Chats::HideSponsoredMessagesValue(
+	) | rpl::skip(1) | rpl::on_next([=](bool hidden) {
+		if (hidden && _ads) {
+			mutate([&] {
+				_ads = nullptr;
+				_adsReach = 0;
+			});
+		} else if (!hidden && !_ads) {
+			requestAds();
+		}
+	}, _dataLifetime);
 }
 
 void NewsList::applyPage(const Api::NewsFeedPage &page) {
@@ -779,6 +792,9 @@ void NewsList::clearData() {
 }
 
 void NewsList::requestAds() {
+	if (Nagram::Chats::HideSponsoredMessages()) {
+		return;
+	}
 	_feed->requestAds([=](Data::SponsoredForNews &&batch) {
 		if (batch.list.empty() && !_ads) {
 			return;
