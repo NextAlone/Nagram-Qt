@@ -39,15 +39,17 @@ void InsertReadingAction(
 	const auto title = item->nagramOriginalShown()
 		? tr::lng_nagram_reading_apply(tr::now)
 		: tr::lng_nagram_reading_original(tr::now);
-	const auto action = Ui::Menu::CreateAction(menu, title,
+	auto widget = base::make_unique_q<Ui::Menu::Action>(
+		menu->menu(),
+		menu->menu()->st(),
+		title,
 		crl::guard(controller, [=] {
 			if (const auto current = session->message(id)) {
 				current->nagramToggleOriginalShown();
 			}
-		}));
-	auto widget = base::make_unique_q<Ui::Menu::Action>(
-		menu->menu(), menu->menu()->st(), action,
-		&st::menuIconTranslate, &st::menuIconTranslate);
+		}),
+		&st::menuIconTranslate,
+		&st::menuIconTranslate);
 	Tag(menu->insertAction(EndPosition(menu), std::move(widget)),
 		ActionId::Reading);
 }

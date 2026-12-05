@@ -74,7 +74,9 @@ void InsertMediaInfoAction(
 		return;
 	}
 	const auto itemId = item->fullId();
-	const auto action = Ui::Menu::CreateAction(menu,
+	auto widget = base::make_unique_q<Ui::Menu::Action>(
+		menu->menu(),
+		menu->menu()->st(),
 		tr::lng_nagram_menu_media_info(tr::now),
 		crl::guard(controller, [=] {
 			const auto current = controller->session().data().message(itemId);
@@ -89,10 +91,9 @@ void InsertMediaInfoAction(
 				label->setSelectable(true);
 				box->addButton(tr::lng_close(), [=] { box->closeBox(); });
 			}));
-		}));
-	auto widget = base::make_unique_q<Ui::Menu::Action>(
-		menu->menu(), menu->menu()->st(), action,
-		&st::menuIconInfo, &st::menuIconInfo);
+		}),
+		&st::menuIconInfo,
+		&st::menuIconInfo);
 	Tag(menu->insertAction(EndPosition(menu), std::move(widget)),
 		ActionId::MediaInfo);
 }
@@ -111,14 +112,15 @@ void InsertSaveStickerGifAction(
 		return;
 	}
 	const auto origin = Data::FileOrigin(Data::FileOriginMessage(item->fullId()));
-	const auto action = Ui::Menu::CreateAction(menu,
+	auto widget = base::make_unique_q<Ui::Menu::Action>(
+		menu->menu(),
+		menu->menu()->st(),
 		tr::lng_nagram_menu_sticker_gif(tr::now),
 		crl::guard(controller, [=] {
 			Media::SaveStickerGif(controller->uiShow(), document, origin);
-		}));
-	auto widget = base::make_unique_q<Ui::Menu::Action>(
-		menu->menu(), menu->menu()->st(), action,
-		&st::menuIconGif, &st::menuIconGif);
+		}),
+		&st::menuIconGif,
+		&st::menuIconGif);
 	Tag(menu->insertAction(EndPosition(menu), std::move(widget)),
 		ActionId::SaveStickerGif);
 }

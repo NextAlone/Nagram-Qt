@@ -257,7 +257,7 @@ Ui::PopupMenu *VisibleMenu() {
 }
 
 void LogMenu(not_null<Ui::PopupMenu*> menu, const QString &kind) {
-	for (const auto &action : menu->actions()) {
+	for (const auto &action : menu->items()) {
 		const auto marker = action->property("nagramMenuActionId");
 		Test::Note(u"NAGRAM_MENU kind=%1 id=%2 text=%3 separator=%4"_q.arg(
 			kind,
@@ -268,14 +268,14 @@ void LogMenu(not_null<Ui::PopupMenu*> menu, const QString &kind) {
 }
 
 bool HasAction(not_null<Ui::PopupMenu*> menu, Menu::ActionId id) {
-	return ranges::any_of(menu->actions(), [=](QAction *action) {
+	return ranges::any_of(menu->items(), [=](const auto &action) {
 		return action->property("nagramMenuActionId").toInt()
 			== static_cast<int>(id);
 	});
 }
 
 bool HasText(not_null<Ui::PopupMenu*> menu, const QString &text) {
-	return ranges::any_of(menu->actions(), [&](QAction *action) {
+	return ranges::any_of(menu->items(), [&](const auto &action) {
 		return action->text().contains(text);
 	});
 }

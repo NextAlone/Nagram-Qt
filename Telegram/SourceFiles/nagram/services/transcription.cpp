@@ -473,8 +473,9 @@ void InsertTranscribeSelectedAction(
 		})) {
 		return;
 	}
-	const auto action = Ui::Menu::CreateAction(
-		menu,
+	auto widget = base::make_unique_q<Ui::Menu::Action>(
+		menu->menu(),
+		menu->menu()->st(),
 		tr::lng_nagram_menu_transcribe_selected(tr::now),
 		crl::guard(controller, [=] {
 			const auto config = Services();
@@ -493,11 +494,7 @@ void InsertTranscribeSelectedAction(
 				selected,
 				*service,
 				ForDevice().Get(kServicesConfig)));
-		}));
-	auto widget = base::make_unique_q<Ui::Menu::Action>(
-		menu->menu(),
-		menu->menu()->st(),
-		action,
+		}),
 		&st::menuIconSoundOn,
 		&st::menuIconSoundOn);
 	Menu::Tag(

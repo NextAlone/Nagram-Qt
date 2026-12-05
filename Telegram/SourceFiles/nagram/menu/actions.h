@@ -4,7 +4,6 @@
 #include "data/data_types.h"
 #include "base/basic_types.h"
 
-class QAction;
 class HistoryItem;
 struct TextWithEntities;
 namespace Window {
@@ -12,6 +11,9 @@ class SessionController;
 } // namespace Window
 namespace Ui {
 class PopupMenu;
+namespace Menu {
+class ItemBase;
+} // namespace Menu
 } // namespace Ui
 namespace style {
 struct PopupMenu;
@@ -20,7 +22,7 @@ struct PopupMenu;
 namespace Nagram::Menu {
 
 [[nodiscard]] const style::PopupMenu &MessageMenuStyle();
-void Tag(QAction *action, ActionId id);
+void Tag(Ui::Menu::ItemBase *action, ActionId id);
 // The caption of an album sits on one of its items, often not the first.
 [[nodiscard]] TextWithEntities GroupOriginalText(not_null<HistoryItem*> item);
 [[nodiscard]] int EndPosition(not_null<Ui::PopupMenu*> menu);

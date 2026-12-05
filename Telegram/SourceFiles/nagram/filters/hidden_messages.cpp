@@ -63,7 +63,9 @@ void InsertHideMessageAction(
 	const auto session = &controller->session();
 	const auto itemId = item->fullId();
 	const auto hidden = MessageHidden(item);
-	const auto action = Ui::Menu::CreateAction(menu,
+	auto widget = base::make_unique_q<Ui::Menu::Action>(
+		menu->menu(),
+		menu->menu()->st(),
 		(hidden
 			? tr::lng_nagram_hide_message_undo
 			: tr::lng_nagram_hide_message)(tr::now),
@@ -85,10 +87,9 @@ void InsertHideMessageAction(
 			if (!Write(session, keys)) {
 				controller->showToast(tr::lng_nagram_filter_invalid(tr::now));
 			}
-		}));
-	auto widget = base::make_unique_q<Ui::Menu::Action>(
-		menu->menu(), menu->menu()->st(), action,
-		&st::menuIconStealth, &st::menuIconStealth);
+		}),
+		&st::menuIconStealth,
+		&st::menuIconStealth);
 	Menu::Tag(menu->insertAction(Menu::EndPosition(menu), std::move(widget)),
 		Menu::ActionId::HideMessage);
 }

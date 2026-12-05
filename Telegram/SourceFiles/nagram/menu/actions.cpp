@@ -22,7 +22,6 @@
 #include "styles/style_nagram_compose.h"
 #include "styles/style_widgets.h"
 
-#include <QtGui/QAction>
 #include <QtGui/QGuiApplication>
 
 namespace Nagram::Menu {
@@ -38,7 +37,7 @@ const style::PopupMenu &MessageMenuStyle() {
 		: st::popupMenuWithIcons;
 }
 
-void Tag(QAction *action, ActionId id) {
+void Tag(Ui::Menu::ItemBase *action, ActionId id) {
 	Expects(action != nullptr);
 	action->setProperty(kActionIdProperty, static_cast<int>(id));
 }
@@ -56,8 +55,9 @@ TextWithEntities GroupOriginalText(not_null<HistoryItem*> item) {
 
 int EndPosition(not_null<Ui::PopupMenu*> menu) {
 	auto slots = std::vector<Slot>();
-	slots.reserve(menu->actions().size());
-	for (const auto &action : menu->actions()) {
+	const auto &items = menu->items();
+	slots.reserve(items.size());
+	for (const auto &action : items) {
 		const auto value = action->property(kActionIdProperty);
 		slots.push_back({
 			.id = value.isValid()
@@ -109,37 +109,33 @@ void Apply(
 		}
 	}
 	auto removedUpstreamAction = false;
-	for (auto index = int(menu->actions().size()); index != 0;) {
+	for (auto index = int(menu->items().size()); index != 0;) {
 		--index;
-		const auto value = menu->actions()[index]->property(kActionIdProperty);
+		const auto value = menu->items()[index]->property(kActionIdProperty);
 		if (value.isValid() && !Shown(ActionId(value.toInt()))) {
 			removedUpstreamAction |= IsUpstream(ActionId(value.toInt()));
 			menu->removeAction(index);
 		}
 	}
+	if (removedUpstreamAction) {
+		auto previousSeparator = true;
+		for (auto index = 0; index != int(menu->items().size());) {
+			const auto separator = menu->items()[index]->isSeparator();
+			if (separator && previousSeparator) {
+				menu->removeAction(index);
+			} else {
+				previousSeparator = separator;
+				++index;
+			}
+		}
+		if (!menu->items().empty() && menu->items().back()->isSeparator()) {
+			menu->removeAction(int(menu->items().size()) - 1);
+		}
+	}
 	// Menu::removeAction leaves the following items with their old indexes,
 	// and an item with a wrong index deselects itself when it gets hovered.
-	for (auto index = 0; index != int(menu->actions().size()); ++index) {
-		if (const auto widget = menu->menu()->itemForAction(
-				menu->actions()[index])) {
-			widget->setIndex(index);
-		}
-	}
-	if (!removedUpstreamAction) {
-		return;
-	}
-	auto previousSeparator = true;
-	for (auto index = 0; index != int(menu->actions().size());) {
-		const auto separator = menu->actions()[index]->isSeparator();
-		if (separator && previousSeparator) {
-			menu->removeAction(index);
-		} else {
-			previousSeparator = separator;
-			++index;
-		}
-	}
-	if (!menu->actions().empty() && menu->actions().back()->isSeparator()) {
-		menu->removeAction(int(menu->actions().size()) - 1);
+	for (auto index = 0; index != int(menu->items().size()); ++index) {
+		menu->items()[index]->setIndex(index);
 	}
 }
 

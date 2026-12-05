@@ -69,7 +69,9 @@ void InsertDeleteDownloadAction(
 	const auto itemId = item->fullId();
 	const auto path = document->filepath(true);
 	const auto weak = base::make_weak(controller);
-	const auto action = Ui::Menu::CreateAction(menu,
+	auto widget = base::make_unique_q<Ui::Menu::Action>(
+		menu->menu(),
+		menu->menu()->st(),
 		tr::lng_nagram_menu_delete_download(tr::now),
 		crl::guard(controller, [=] {
 			controller->show(Ui::MakeConfirmBox({
@@ -86,10 +88,9 @@ void InsertDeleteDownloadAction(
 				.confirmText = tr::lng_box_delete(),
 				.confirmStyle = &st::attentionBoxButton,
 			}));
-		}));
-	auto widget = base::make_unique_q<Ui::Menu::Action>(
-		menu->menu(), menu->menu()->st(), action,
-		&st::menuIconClear, &st::menuIconClear);
+		}),
+		&st::menuIconClear,
+		&st::menuIconClear);
 	Tag(menu->insertAction(EndPosition(menu), std::move(widget)),
 		ActionId::DeleteDownload);
 }

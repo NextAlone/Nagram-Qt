@@ -121,9 +121,6 @@ public:
 		result->setGeometry(geometry);
 		return result;
 	}
-	bool instant() const override {
-		return true;
-	}
 
 };
 

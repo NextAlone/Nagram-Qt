@@ -248,16 +248,17 @@ void ShowForwardWithoutQuote(
 }
 
 int InsertPosition(not_null<Ui::PopupMenu*> menu) {
-	for (auto index = int(menu->actions().size()); index != 0;) {
+	const auto &items = menu->items();
+	for (auto index = int(items.size()); index != 0;) {
 		--index;
-		const auto value = menu->actions()[index]->property(kActionIdProperty);
+		const auto value = items[index]->property(kActionIdProperty);
 		if (value.isValid()
 			&& value.toInt() == static_cast<int>(ActionId::Forward)) {
 			return index + 1;
 		}
 	}
-	for (auto index = 0; index != int(menu->actions().size()); ++index) {
-		const auto value = menu->actions()[index]->property(kActionIdProperty);
+	for (auto index = 0; index != int(items.size()); ++index) {
+		const auto value = items[index]->property(kActionIdProperty);
 		const auto id = value.isValid() ? ActionId(value.toInt()) : ActionId();
 		if (id == ActionId::Delete
 			|| id == ActionId::Report
@@ -299,15 +300,11 @@ void InsertAction(
 		ActionId id,
 		const QString &text,
 		Fn<void()> callback) {
-	const auto action = Ui::Menu::CreateAction(
-		menu,
-		text,
-		std::move(callback));
 	const auto icon = IsForward(id)
 		? &st::menuIconForward
 		: &st::menuIconRepeat;
 	auto widget = base::make_unique_q<Ui::Menu::Action>(
-		menu->menu(), menu->menu()->st(), action, icon, icon);
+		menu->menu(), menu->menu()->st(), text, std::move(callback), icon, icon);
 	Tag(menu->insertAction(position, std::move(widget)), id);
 }
 

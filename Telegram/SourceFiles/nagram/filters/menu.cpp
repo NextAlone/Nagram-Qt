@@ -42,7 +42,10 @@ void InsertAuthorAction(
 	const auto title = hidden
 		? tr::lng_nagram_filter_author_show(tr::now)
 		: tr::lng_nagram_filter_author_hide(tr::now);
-	const auto action = Ui::Menu::CreateAction(menu, title,
+	auto widget = base::make_unique_q<Ui::Menu::Action>(
+		menu->menu(),
+		menu->menu()->st(),
+		title,
 		crl::guard(controller, [=] {
 			const auto current = ForAccount(session).Get(kRules);
 			if (!Validate(current)) {
@@ -65,10 +68,9 @@ void InsertAuthorAction(
 				return;
 			}
 			controller->showToast(tr::lng_nagram_filter_menu_saved(tr::now));
-		}));
-	auto widget = base::make_unique_q<Ui::Menu::Action>(
-		menu->menu(), menu->menu()->st(), action,
-		&st::menuIconBlock, &st::menuIconBlock);
+		}),
+		&st::menuIconBlock,
+		&st::menuIconBlock);
 	Menu::Tag(menu->insertAction(Menu::EndPosition(menu), std::move(widget)),
 		Menu::ActionId::FilterAuthor);
 }

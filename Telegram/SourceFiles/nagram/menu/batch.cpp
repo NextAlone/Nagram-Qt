@@ -168,11 +168,10 @@ void Insert(
 		ActionId id,
 		const QString &text,
 		Fn<void()> callback) {
-	const auto action = Ui::Menu::CreateAction(menu, text, std::move(callback));
 	const auto icon = (id == ActionId::Batch)
 		? &st::menuIconCopy : &st::menuIconSelect;
 	auto widget = base::make_unique_q<Ui::Menu::Action>(
-		menu->menu(), menu->menu()->st(), action, icon, icon);
+		menu->menu(), menu->menu()->st(), text, std::move(callback), icon, icon);
 	Tag(menu->insertAction(position, std::move(widget)), id);
 }
 

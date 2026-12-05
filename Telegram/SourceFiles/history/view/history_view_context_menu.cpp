@@ -373,14 +373,14 @@ void AddPhotoActions(
 				&photo->session(),
 				[=] { SavePhotoToFile(photo); }),
 			&st::menuIconSaveImage);
-		Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Image);
+		Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Image);
 		menu->addAction(tr::lng_context_copy_image(tr::now), [=] {
 			const auto item = photo->owner().message(contextId);
 			if (item && !list->showCopyMediaRestriction(item)) {
 				CopyImage(photo);
 			}
 		}, &st::menuIconCopy);
-		Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Image);
+		Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Image);
 	}
 	if (photo->hasAttachedStickers()) {
 		const auto controller = list->controller();
@@ -392,7 +392,7 @@ void AddPhotoActions(
 			tr::lng_context_attached_stickers(tr::now),
 			std::move(callback),
 			&st::menuIconStickers);
-		Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::StickerPack);
+		Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::StickerPack);
 	}
 }
 
@@ -470,7 +470,7 @@ void AddDocumentActions(
 				: tr::lng_context_pack_add(tr::now)),
 			[=] { ShowStickerPackInfo(document, list); },
 			&st::menuIconStickers);
-		Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::StickerPack);
+		Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::StickerPack);
 	}
 	const auto sending = item && item->isSending();
 	if (!sending && document->sticker() && !document->sticker()->set) {
@@ -506,7 +506,7 @@ void AddDocumentActions(
 			tr::lng_context_attached_stickers(tr::now),
 			std::move(callback),
 			&st::menuIconStickers);
-		Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::StickerPack);
+		Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::StickerPack);
 	}
 	if (item && !list->hasCopyMediaRestriction(item)) {
 		const auto controller = list->controller();
@@ -583,7 +583,7 @@ bool AddForwardSelectedAction(
 			ExtractIdsList(request.selectedItems),
 			callback);
 	}, &st::menuIconForward);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Forward);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Forward);
 	return true;
 }
 
@@ -618,7 +618,7 @@ bool AddForwardMessageAction(
 					: MessageIdsList{ 1, itemId }));
 		}
 	}, &st::menuIconForward);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Forward);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Forward);
 	return true;
 }
 
@@ -870,7 +870,7 @@ bool AddReplyToMessageAction(
 			.richQuote = quote.highlight.richQuote,
 		}, base::IsCtrlPressed());
 	}, &st::menuIconReply);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Reply);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Reply);
 	return true;
 }
 
@@ -979,7 +979,7 @@ bool AddEditMessageAction(
 		}
 		list->editMessageRequestNotify(item->fullId());
 	}, &st::menuIconEdit);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Edit);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Edit);
 	return true;
 }
 
@@ -1042,7 +1042,7 @@ bool AddPinMessageAction(
 					Window::UnpinMessages(controller, ids, clear);
 				}),
 				&st::menuIconUnpin);
-			Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Pin);
+			Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Pin);
 			return true;
 		}
 	}
@@ -1058,7 +1058,7 @@ bool AddPinMessageAction(
 	menu->addAction(isPinned ? tr::lng_context_unpin_msg(tr::now) : tr::lng_context_pin_msg(tr::now), crl::guard(controller, [=] {
 		Window::ToggleMessagePinned(controller, pinItemId, !isPinned);
 	}), isPinned ? &st::menuIconUnpin : &st::menuIconPin);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Pin);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Pin);
 	return true;
 }
 
@@ -1128,7 +1128,7 @@ bool AddDeleteSelectedAction(
 		box->setDeleteConfirmedCallback(clear);
 		request.navigation->parentController()->show(std::move(box));
 	}, &st::menuIconDelete);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Delete);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Delete);
 	return true;
 }
 
@@ -1204,7 +1204,7 @@ bool AddDeleteMessageAction(
 		callback,
 		item->ttlDestroyAt(),
 		[=] { delete menu; }));
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Delete);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Delete);
 	return true;
 }
 
@@ -1280,7 +1280,7 @@ void AddReportAction(
 		tr::lng_context_report_msg(tr::now),
 		callback,
 		&st::menuIconReport);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Report);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Report);
 }
 
 void AddBlockSenderAction(
@@ -1302,7 +1302,7 @@ void AddBlockSenderAction(
 				Box(Window::BlockSenderFromRepliesBox, controller, itemId));
 		}
 	}), &st::menuIconBlock);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::BlockSender);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::BlockSender);
 }
 
 bool AddClearSelectionAction(
@@ -1315,7 +1315,7 @@ bool AddClearSelectionAction(
 	menu->addAction(tr::lng_context_clear_selection(tr::now), [=] {
 		list->cancelSelection();
 	}, &st::menuIconSelect);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Select);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Select);
 	return true;
 }
 
@@ -1345,14 +1345,14 @@ bool AddSelectMessageAction(
 			}
 		}
 	}, &st::menuIconSelect);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Select);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Select);
 	if (!request.selectedItems.empty() && list->canSelectItemsUpTo(item)) {
 		menu->addAction(tr::lng_context_select_msg_bulk(tr::now), [=] {
 			if (const auto item = owner->message(itemId)) {
 				list->selectItemsUpTo(item);
 			}
 		}, &st::menuIconSelect);
-		Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Select);
+		Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Select);
 	}
 	return true;
 }
@@ -1391,7 +1391,7 @@ bool AddViewStatisticsAction(
 	menu->addAction(tr::lng_stats_title(tr::now), crl::guard(controller, [=] {
 		controller->showSection(Info::Statistics::Make(channel, itemId, {}));
 	}), &st::menuIconStats);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::Statistics);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::Statistics);
 	return true;
 }
 
@@ -1681,7 +1681,7 @@ void AddPostLinkAction(
 			}
 		},
 		&st::menuIconLink);
-	Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::CopyLink);
+	Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::CopyLink);
 }
 
 std::optional<QString> CurrentVoiceTimecode(FullMsgId itemId) {
@@ -1865,7 +1865,7 @@ void FillContextMenuItems(
 			list->copySelectedText();
 			list->clearSelected();
 		}, &st::menuIconCopy);
-		Nagram::Menu::Tag(result->actions().back(), Nagram::Menu::ActionId::Copy);
+		Nagram::Menu::Tag(result->items().back().get(), Nagram::Menu::ActionId::Copy);
 	}
 	if (request.overSelection
 		&& view
@@ -1881,7 +1881,7 @@ void FillContextMenuItems(
 					list->hasCopyRestrictionForSelected()));
 			}
 		}, &st::menuIconTranslate);
-		Nagram::Menu::Tag(result->actions().back(), Nagram::Menu::ActionId::Translate);
+		Nagram::Menu::Tag(result->items().back().get(), Nagram::Menu::ActionId::Translate);
 	}
 
 	AddTopMessageActions(result, request, list);
@@ -1965,7 +1965,7 @@ void FillContextMenuItems(
 						}
 					}
 				}, &st::menuIconCopy);
-				Nagram::Menu::Tag(result->actions().back(), Nagram::Menu::ActionId::Copy);
+				Nagram::Menu::Tag(result->items().back().get(), Nagram::Menu::ActionId::Copy);
 			}
 
 			const auto translate = mediaHasTextForCopy
@@ -1988,7 +1988,7 @@ void FillContextMenuItems(
 							list->hasCopyRestriction(item)));
 					}
 				}, &st::menuIconTranslate);
-				Nagram::Menu::Tag(result->actions().back(), Nagram::Menu::ActionId::Translate);
+				Nagram::Menu::Tag(result->items().back().get(), Nagram::Menu::ActionId::Translate);
 			}
 		}
 		Tgw::AddLogAction(result, view, list->controller()->uiShow());
@@ -3022,7 +3022,7 @@ void AddEmojiPacksAction(
 	});
 	menu->addAction(std::move(button));
 	if (source == EmojiPacksSource::Message) {
-		Nagram::Menu::Tag(menu->actions().back(), Nagram::Menu::ActionId::StickerPack);
+		Nagram::Menu::Tag(menu->items().back().get(), Nagram::Menu::ActionId::StickerPack);
 	}
 }
 

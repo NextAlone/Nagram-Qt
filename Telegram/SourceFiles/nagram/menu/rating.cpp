@@ -32,8 +32,9 @@ Data::Thread *Target(HistoryItem *item) {
 }
 
 int InsertPosition(not_null<Ui::PopupMenu*> menu) {
-	for (auto index = 0; index != int(menu->actions().size()); ++index) {
-		const auto value = menu->actions()[index]->property(kActionIdProperty);
+	const auto &items = menu->items();
+	for (auto index = 0; index != int(items.size()); ++index) {
+		const auto value = items[index]->property(kActionIdProperty);
 		if (value.isValid()
 			&& value.toInt() == static_cast<int>(ActionId::Reply)) {
 			return index + 1;
@@ -76,14 +77,15 @@ void InsertQuickRatingActions(
 		if (text.isEmpty()) {
 			continue;
 		}
-		const auto action = Ui::Menu::CreateAction(menu,
+		auto widget = base::make_unique_q<Ui::Menu::Action>(
+			menu->menu(),
+			menu->menu()->st(),
 			tr::lng_nagram_menu_quick_rating_item(tr::now, lt_text, text),
 			crl::guard(controller, [=] {
 				FillDraft(controller, itemId, text);
-			}));
-		auto widget = base::make_unique_q<Ui::Menu::Action>(
-			menu->menu(), menu->menu()->st(), action,
-			&st::menuIconReply, &st::menuIconReply);
+			}),
+			&st::menuIconReply,
+			&st::menuIconReply);
 		Tag(menu->insertAction(position++, std::move(widget)),
 			ActionId::QuickRating);
 	}

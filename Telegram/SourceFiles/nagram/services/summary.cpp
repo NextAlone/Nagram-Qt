@@ -171,8 +171,9 @@ void InsertSummaryAction(
 	if (Collect(session, ids).scope.texts.isEmpty()) {
 		return;
 	}
-	const auto action = Ui::Menu::CreateAction(
-		menu,
+	auto widget = base::make_unique_q<Ui::Menu::Action>(
+		menu->menu(),
+		menu->menu()->st(),
 		tr::lng_nagram_menu_summarize(tr::now),
 		crl::guard(controller, [=] {
 			const auto current = SummaryService();
@@ -186,11 +187,7 @@ void InsertSummaryAction(
 				ids,
 				*current,
 				ForDevice().Get(kServicesConfig)));
-		}));
-	auto widget = base::make_unique_q<Ui::Menu::Action>(
-		menu->menu(),
-		menu->menu()->st(),
-		action,
+		}),
 		&st::menuIconChatBubble,
 		&st::menuIconChatBubble);
 	Menu::Tag(
