@@ -156,6 +156,10 @@ int DownloadStartWindow(int upstream) {
 		{ .startWindow = upstream }).startWindow;
 }
 
+int DownloadStreamingRequestsLimit(int upstream) {
+	return ResolveStreamingDownloaderLimit(DownloadBoost(), upstream);
+}
+
 int UploadPartSize(qint64 size) {
 	static const auto boost = ForDevice().Get(kUploadSpeedBoost);
 	return UploadPartSize(boost, size);

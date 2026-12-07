@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "media/streaming/media_streaming_common.h"
 #include "media/streaming/media_streaming_loader.h"
+#include "nagram/network/runtime.h"
 #include "storage/cache/storage_cache_database.h"
 
 #include <QtCore/QtEndian>
@@ -856,6 +857,9 @@ Reader::Reader(
 : _loader(std::move(loader))
 , _cache(cache)
 , _cacheHelper(cache ? InitCacheHelper(_loader->baseCacheKey()) : nullptr)
+, _downloaderRequestsLimit(
+	Nagram::Network::DownloadStreamingRequestsLimit(
+		kDownloaderRequestsLimit))
 , _slices(_loader->size(), _cacheHelper != nullptr) {
 	_loader->parts(
 	) | rpl::on_next([=](LoadedPart &&part) {
@@ -1068,7 +1072,7 @@ void Reader::pruneDoneDownloaderRequests(
 void Reader::sendDownloaderRequests() {
 	auto &&offsets = ranges::views::all(
 		_offsetsForDownloader
-	) | ranges::views::take(kDownloaderRequestsLimit);
+	) | ranges::views::take(_downloaderRequestsLimit);
 	for (const auto offset : offsets) {
 		if ((!_cacheHelper || !downloaderWaitForCachedSlice(offset))
 			&& _downloaderOffsetsRequested.emplace(offset).second) {

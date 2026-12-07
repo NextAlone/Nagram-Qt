@@ -44,6 +44,7 @@ inline constexpr auto kDownloadPart = 128 * 1024;
 inline constexpr auto kMaxDownloadSessions = 16;
 inline constexpr auto kMinDownloadWindow = 4 * kDownloadPart;
 inline constexpr auto kMaxDownloadWindow = 16 * kDownloadPart;
+inline constexpr auto kMaxStreamingDownloaderRequests = 32;
 inline constexpr auto kBoostedUploadPart = 512 * 1024;
 inline constexpr auto kBoostedUploadFrom = 1024 * 1024;
 
@@ -62,6 +63,9 @@ struct DownloadParams {
 [[nodiscard]] DownloadParams ResolveDownloadParams(
 	const QString &boost,
 	DownloadParams upstream);
+[[nodiscard]] int ResolveStreamingDownloaderLimit(
+	const QString &boost,
+	int upstream);
 [[nodiscard]] int UploadPartSize(bool boost, qint64 size);
 
 } // namespace Nagram::Network

@@ -145,6 +145,15 @@ DownloadParams ResolveDownloadParams(
 	return upstream;
 }
 
+int ResolveStreamingDownloaderLimit(const QString &boost, int upstream) {
+	if (boost == u"balanced"_q) {
+		return std::clamp(16, 1, kMaxStreamingDownloaderRequests);
+	} else if (boost == u"fast"_q) {
+		return kMaxStreamingDownloaderRequests;
+	}
+	return upstream;
+}
+
 int UploadPartSize(bool boost, qint64 size) {
 	return (boost && size >= kBoostedUploadFrom) ? kBoostedUploadPart : 0;
 }

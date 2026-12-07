@@ -335,6 +335,18 @@ void TestDownloadParams() {
 		"start sessions must not exceed the session limit");
 	Require(ClampDownloadParams({ -3, -1, -part })
 		== DownloadParams{ 1, 1, 4 * part }, "clamp negative values");
+	for (const auto &value : {
+			u"none"_q,
+			QString(),
+			u"extreme"_q,
+			u"FAST"_q }) {
+		Require(ResolveStreamingDownloaderLimit(value, 4) == 4,
+			"none and unknown levels must keep upstream streaming limit");
+	}
+	Require(ResolveStreamingDownloaderLimit(u"balanced"_q, 4) == 16
+		&& ResolveStreamingDownloaderLimit(u"fast"_q, 4)
+			== kMaxStreamingDownloaderRequests,
+		"boosted streaming downloader limits");
 }
 
 void TestUploadPartSize() {

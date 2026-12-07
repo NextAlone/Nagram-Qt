@@ -25,8 +25,6 @@ constexpr auto kStartWaitedInSession = 4 * kDownloadPartSize;
 constexpr auto kMaxWaitedInSession = 16 * kDownloadPartSize;
 constexpr auto kStartSessionsCount = 1;
 constexpr auto kMaxSessionsCount = 8;
-constexpr auto kMaxTaskDataParts = 2 * kMaxSessionsCount
-	* (kMaxWaitedInSession / kDownloadPartSize);
 constexpr auto kMaxTrackedSessionRemoves = 64;
 constexpr auto kRetryAddSessionTimeout = 8 * crl::time(1000);
 constexpr auto kRetryAddSessionSuccesses = 3;
@@ -431,7 +429,9 @@ bool DownloadManagerMtproto::killSessions(MTP::DcId dcId, bool retry) {
 	}
 	auto &instance = api().instance();
 	auto allRetired = true;
-	for (auto j = 0; j != kMaxSessionsCount; ++j) {
+	const auto maxSessions = Nagram::Network::DownloadMaxSessions(
+		kMaxSessionsCount);
+	for (auto j = 0; j != maxSessions; ++j) {
 		if (!instance.killSessionIfIdle(MTP::downloadDcId(dcId, j))) {
 			allRetired = false;
 		}
@@ -504,10 +504,13 @@ void DownloadMtprotoTask::refreshFileReferenceFrom(
 }
 
 bool DownloadMtprotoTask::readyToLoadPart() const {
+	const auto maxTaskDataParts = 2
+		* Nagram::Network::DownloadMaxSessions(kMaxSessionsCount)
+		* (kMaxWaitedInSession / kDownloadPartSize);
 	const auto parts = int(_sentRequests.size())
 		- (_cdnHashesRequestId ? 1 : 0)
 		+ int(_cdnUncheckedParts.size());
-	if (parts >= kMaxTaskDataParts) {
+	if (parts >= maxTaskDataParts) {
 		return false;
 	}
 	return !_resendOffsets.empty() || readyToRequest();
