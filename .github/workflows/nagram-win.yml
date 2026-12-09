@@ -118,6 +118,13 @@ jobs:
             'C:\rtools45',
             'C:\SeleniumWebDrivers',
             'C:\vcpkg',
+            'C:\msys64',
+            'C:\Strawberry',
+            'C:\Program Files\Amazon',
+            'C:\Program Files\Google',
+            'C:\Program Files\Microsoft SDKs\Azure',
+            'C:\Program Files\Mozilla Firefox',
+            'C:\Program Files\MySQL',
             'C:\Program Files\MongoDB',
             'C:\Program Files\PostgreSQL',
             'C:\hostedtoolcache\windows\CodeQL',
@@ -264,6 +271,26 @@ jobs:
           key: ${{ runner.OS }}-${{ matrix.arch }}-qt-v2-${{ env.CACHE_KEY }}
           restore-keys: ${{ runner.OS }}-${{ matrix.arch }}-qt-v2-
 
+      - name: Prepare Libraries cache.
+        shell: bash
+        run: |
+          LIBS="$(cygpath -u "$LibrariesPath")"
+          QT_VER="$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' "$TBUILD/$REPO_NAME/Telegram/build/qt_version.py" | head -n 1)"
+          if [ -n "$QT_VER" ]; then
+            for dir in "$LIBS"/qt_* "$LIBS"/Qt-* "$LIBS"/cache_keys/qt_*; do
+              [ -e "$dir" ] || continue
+              case "$(basename "$dir")" in
+                "qt_$QT_VER"|"Qt-$QT_VER") ;;
+                *) rm -rf "$dir" ;;
+              esac
+            done
+          fi
+          for crate in tlottie wallet-engine tinyasr tinylid tmath tmarkdown; do
+            if [ ! -f "$LIBS/$crate/Cargo.toml" ] && [ ! -f "$LIBS/$crate/ffi/Cargo.toml" ]; then
+              rm -f "$LIBS/cache_keys/$crate"
+            fi
+          done
+
       - name: Libraries.
         run: |
           %TBUILD%\%REPO_NAME%\Telegram\build\prepare\win.bat silent
@@ -271,7 +298,7 @@ jobs:
       # Before the caches are saved, so they hold only what the build needs.
       - name: Free up some disk space.
         shell: bash
-        run: bash "$TBUILD/$REPO_NAME/Telegram/build/prune_libraries.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*'
+        run: bash "$TBUILD/$REPO_NAME/Telegram/build/prune_libraries.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path './tinyasr/*' -o -path './tinylid/*' ')' ! -path '*/target/*' ! -path '*/.git/*' ')'
 
       # The combined cache steps save only when the whole job succeeds, which
       # would lose hours of libraries to a later failure.

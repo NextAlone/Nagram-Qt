@@ -135,6 +135,24 @@ jobs:
           key: ${{ runner.OS }}-libs-v3-${{ env.REPO_NAME }}-${{ hashFiles(format('{0}/{1}', env.REPO_NAME, env.PREPARE_PATH)) }}
           restore-keys: ${{ runner.OS }}-libs-v3-${{ env.REPO_NAME }}-
 
+      - name: Prepare Libraries cache.
+        run: |
+          QT_VER="$(grep -oE '[0-9]+\.[0-9]+\.[0-9]+' "$REPO_NAME/Telegram/build/qt_version.py" | head -n 1)"
+          if [ -n "$QT_VER" ]; then
+            for dir in Libraries/qt_* Libraries/local/Qt-* Libraries/cache_keys/qt_*; do
+              [ -e "$dir" ] || continue
+              case "$(basename "$dir")" in
+                "qt_$QT_VER"|"Qt-$QT_VER") ;;
+                *) rm -rf "$dir" ;;
+              esac
+            done
+          fi
+          for crate in tlottie wallet-engine tinyasr tinylid tmath tmarkdown; do
+            if [ ! -f "Libraries/$crate/Cargo.toml" ] && [ ! -f "Libraries/$crate/ffi/Cargo.toml" ]; then
+              rm -f "Libraries/cache_keys/$crate"
+            fi
+          done
+
       - name: Libraries.
         run: |
           ./$REPO_NAME/Telegram/build/prepare/mac.sh silent
@@ -150,7 +168,7 @@ jobs:
           bash "$REPO_NAME/tools/nagram/drop_superseded_caches.sh" "$LIBS_KEY"
 
       - name: Free up some disk space.
-        run: bash "$REPO_NAME/Telegram/build/prune_libraries.sh" Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name 'macos_toolchain.json' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111
+        run: bash "$REPO_NAME/Telegram/build/prune_libraries.sh" Libraries local -name '*.a' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -name 'macos_toolchain.json' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -perm +111 -o '(' '(' -path './tinyasr/*' -o -path './tinylid/*' ')' ! -path '*/target/*' ! -path '*/.git/*' ')'
 
       # The combined cache step saves only when the whole job succeeds, which
       # would lose hours of libraries to a later failure.
