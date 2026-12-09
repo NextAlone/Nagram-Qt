@@ -7,7 +7,7 @@ namespace Nagram::Chats {
 [[nodiscard]] QSize MutualContactActionSize(not_null<PeerData*> peer);
 [[nodiscard]] QMargins MutualContactActionMargins();
 void PaintMutualContactAction(
-	Painter &p,
+	QPainter &p,
 	int x,
 	int y,
 	int outerWidth,
@@ -27,7 +27,7 @@ public:
 		return MutualContactActionMargins();
 	}
 	void rightActionPaint(
-			Painter &p,
+			QPainter &p,
 			int x,
 			int y,
 			int outerWidth,

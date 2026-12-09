@@ -6,7 +6,6 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/info_memento.h"
-#include "nagram/interface/settings_pane.h"
 
 #include "boxes/peer_list_box.h"
 #include "data/data_channel.h"
@@ -431,9 +430,7 @@ object_ptr<Ui::LayerWidget> Memento::createLayer(
 		not_null<Window::SessionController*> controller,
 		const QRect &geometry) {
 	if (opensLayer(geometry)
-		&& !Nagram::SettingsPane::KeepsInSection(
-			controller,
-			content()->section())) {
+		&& !LayerForbidden(controller, content()->section())) {
 		return object_ptr<LayerWidget>(controller, this);
 	}
 	return nullptr;

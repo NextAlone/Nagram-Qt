@@ -38,7 +38,7 @@
 | 编号 | 上游位置 | 需要处理的上游逻辑 | 方式 |
 | --- | --- | --- | --- |
 | A21、I16 | `window/notifications_manager.cpp`（`System::computeSkipState`） | 在退出与“仅当前账号”检查之后、静音判断之前调用 `Nagram::Interface::ReviewNotification(item, messageType)`：返回 `false` 时跳过通知（免打扰时段），返回 `true` 时不再看静音设置（关键词提醒），无返回值时走上游逻辑 | 拦截 |
-| A22 | `window/window_session_controller.cpp`（`SessionNavigation::showSettings`、`SessionController::showSection`、`SessionController::countDialogsWidthFromRatio`）、`info/info_controller.cpp`（`Controller::showSection`、`Controller::showBackFromStack`）、`info/info_memento.cpp`（`Memento::createLayer`）、`info/info_section_widget.cpp`（`SectionWidget::init`、`SectionWidget::moveContentToLayer`）、`window/window_filters_menu.cpp`（`FiltersMenu::setup`） | 打开设置时先调用 `Nagram::SettingsPane::Show`，在聊天列表上建立左栏面板并在聊天区域压入占位页，首页由面板接管；面板内的页面跳转经 `Redirect` 改到聊天区域，`Adjust` 把从面板发起的页面改成无动画替换（含“我的账号”这类不经设置页类型的资料页），面板的返回经 `Close` 关闭面板；`KeepsInSection` 让设置页以及面板打开期间的资料页不生成弹出层，窗口变宽时也不转回弹出层；`MinWidth` 在面板打开期间给左栏宽度加下限；`Centered` 给聊天区域里的设置页限宽并居中；文件夹侧栏刷新选中态的订阅并入 `Changes`，选中条件沿用 B 条目的 `FolderButtonActive`，面板打开时为否。面板、占位页以及聊天列表控件和聊天区域页面的查找都在 `nagram/interface/settings_pane.cpp`，不访问上游私有成员 | 拦截 |
+| A22 | `window/window_session_controller.cpp`（`SessionNavigation::showSettings`、`SessionController::showSection`、`SessionController::countDialogsWidthFromRatio`）、`info/info_controller.cpp`（`Controller::showSection`、`Controller::showBackFromStack`）、`info/info_section_widget.cpp`（`SectionWidget::init`、`LayerForbidden`）、`window/window_filters_menu.cpp`（`FiltersMenu::setup`） | 打开设置时先调用 `Nagram::SettingsPane::Show`，在聊天列表上建立左栏面板并在聊天区域压入占位页，首页由面板接管；面板内的页面跳转经 `Redirect` 改到聊天区域，`Adjust` 把从面板发起的页面改成无动画替换（含“我的账号”这类不经设置页类型的资料页），面板的返回经 `Close` 关闭面板；`KeepsInSection` 让设置页以及面板打开期间的资料页不生成弹出层，窗口变宽时也不转回弹出层；`MinWidth` 在面板打开期间给左栏宽度加下限；`Centered` 给聊天区域里的设置页限宽并居中；文件夹侧栏刷新选中态的订阅并入 `Changes`，选中条件沿用 B 条目的 `FolderButtonActive`，面板打开时为否。面板、占位页以及聊天列表控件和聊天区域页面的查找都在 `nagram/interface/settings_pane.cpp`，不访问上游私有成员 | 拦截 |
 | A02 | `ui/chat/chat_style_radius.cpp`、`core/application.cpp` | 气泡圆角半径由常量改为按比例计算，启动时设定一次 | 替换 |
 | A03、A04 | `ui/userpic_view.cpp`、`ui/controls/userpic_button.cpp`、`ui/peer/video_userpic_player.cpp` | 圆形头像的绘制路径改为圆角矩形；论坛和频道私信的特殊形状按 A04 决定是否统一 | 替换 |
 | A23 | `dialogs/dialogs_widget.cpp`（`Widget` 构造）、`history/view/history_view_top_bar_widget.cpp`（`TopBarWidget::toggleSearch`） | 搜索框的样式由 `st::dialogsFilter` 改为 `Nagram::Interface::SearchFieldStyle()`，后者按比例缩小 `borderRadius`，未设置时原样返回 | 替换 |
@@ -105,7 +105,7 @@ B29（清理聊天）没有上游改动：清理框只调用 `ApiWrap::toggleHis
 | C32 | `history/view/history_view_bottom_info.cpp`、`history/view/history_view_bottom_info.h` | `BottomInfo` 增加一个 `Ui::Text::String` 成员；`layoutViewsText`、`countOptimalSize`、`paint`、`textState` 各加一处 `Nagram::Messages` 调用，在浏览数与时间之间绘制转发数。图标是镜像的回复箭头，颜色随气泡样式 | 读取 |
 | C08、C09 | `history/view/history_view_bottom_info.cpp` | “已编辑”标记的显示与文字。选用图标时日期文字里先放 U+270E 占位，`layoutDateText` 把 `marked.append(full)` 改为 `marked.append(Nagram::Messages::WithEditedIcon(full))`，换成 `nagramEditedIconEmoji` 图标：Windows 没有可靠的字体能画这个字符 | 替换 |
 | C10–C13 | `history/view/history_view_element.cpp`、`history/view/history_view_message.cpp` | 反应区域不创建并回收空间；按对话类型判断 | 读取 |
-| C14 | `history/view/reactions/history_view_reactions_selector.cpp` | 右键菜单不附加反应面板 | 读取 |
+| C14 | `history/view/reactions/history_view_reactions_selector_keyboard.cpp` | 右键菜单不附加反应面板 | 读取 |
 | C15 | `history/history_inner_widget.cpp`、`history/view/history_view_list_widget.cpp` | 有选中消息时不附加反应面板 | 读取 |
 | C33 | `history/history_inner_widget.cpp`、`history/view/history_view_context_menu.cpp` | 两条填充路径开头的 `addWhoReactedActions` 在开关开启时执行，末尾的同一调用在开启时跳过；`AddWhoReactedAction` 的前置分隔线在开启时不加 | 替换 |
 | C16 | `history/view/media/history_view_sticker.cpp`、`history/view/history_view_emoji_interactions.cpp`、`history/view/history_view_emoji_interactions.h` | 不播放 Premium 贴纸外围特效；头文件以 `friend` 标记让 `nagram/messages/effects.cpp` 在开关变化时清理进行中的特效 | 读取 |
@@ -115,7 +115,7 @@ B29（清理聊天）没有上游改动：清理框只调用 `ApiWrap::toggleHis
 | C20 | `history/view/history_view_message.cpp` | 不显示快速转发按钮及其命中区域 | 读取 |
 | C21 | `history/view/history_view_element.cpp` | 不插入推荐频道卡片 | 读取 |
 | C22 | `info/profile/info_profile_badge.cpp`、`dialogs/dialogs_inner_widget_accessibility.cpp`、`dialogs/dialogs_inner_widget.cpp`、`main/main_session.cpp` | 不绘制会员星标与表情状态，认证和警告标识保留；列表订阅开关变化后重绘 | 读取 |
-| C23 | `dialogs/dialogs_search_tags.cpp`、`history/view/reactions/history_view_reactions_selector.cpp` | 不显示未选中的收藏标签与标签选择器 | 过滤 |
+| C23 | `dialogs/dialogs_search_tags.cpp`、`history/view/reactions/history_view_reactions_selector_keyboard.cpp` | 不显示未选中的收藏标签与标签选择器 | 过滤 |
 | C24 | `history/view/history_view_send_action.cpp`、`history/view/history_view_top_bar_widget.cpp`、`dialogs/dialogs_inner_widget.cpp` | 私聊中不显示对方的输入、录制等状态 | 读取 |
 | C25、C26 | `history/history_item.cpp`、`history/view/history_view_element.cpp` | 显示文本经过投影（间距、简繁），原文不变；投影结果按消息缓存。引用按显示文本选取，`FindSelectedQuote` 撤销上游的修改后用 `ReadingSourceSelection` 换回原文的位置，`FindSelectionFromQuote` 用 `ReadingShownSelection` 换成显示文本的位置再高亮，各一行；只换算消息视图自己的正文（`Element` 为此把 `ReadingCache` 声明为友元，多一行），说明文字等没有投影的文本和过滤改过文字的消息不换算 | 替换 |
 

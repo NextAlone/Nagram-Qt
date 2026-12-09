@@ -388,7 +388,7 @@ std::variant<QImage, QString> Render(
 	}
 	result.setDevicePixelRatio(ratio);
 	result.fill(Qt::transparent);
-	auto p = Painter(&result);
+	auto p = QPainter(&result);
 	if (options.value(u"background"_q).toBool()) {
 		Window::SectionWidget::PaintBackground(p, theme,
 			QSize(width, height), QRect(0, 0, width, height), true);

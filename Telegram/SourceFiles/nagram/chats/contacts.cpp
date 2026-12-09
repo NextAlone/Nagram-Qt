@@ -29,7 +29,7 @@ QMargins MutualContactActionMargins() {
 }
 
 void PaintMutualContactAction(
-		Painter &p,
+		QPainter &p,
 		int x,
 		int y,
 		int outerWidth,

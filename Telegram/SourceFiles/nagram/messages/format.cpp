@@ -172,7 +172,7 @@ int ForwardsWidth(const Ui::Text::String &text) {
 }
 
 void PaintForwards(
-		Painter &p,
+		QPainter &p,
 		const Ui::Text::String &text,
 		const style::icon &icon,
 		int &right,
