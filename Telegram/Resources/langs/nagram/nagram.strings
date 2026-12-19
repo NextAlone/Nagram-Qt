@@ -158,6 +158,7 @@ Telegram/cmake/td_lang.cmake. Every key uses the lng_nagram_ prefix.
 "lng_nagram_media" = "Media and stickers";
 "lng_nagram_sticker_scale" = "Sticker size";
 "lng_nagram_hide_sticker_time" = "Hide sticker time";
+"lng_nagram_media_info_on_hover" = "Show media time and ID only on hover";
 "lng_nagram_recent_sticker_limit" = "Recent stickers shown";
 "lng_nagram_hide_group_stickers" = "Hide group stickers";
 "lng_nagram_hide_recommended_stickers" = "Hide recommended stickers";

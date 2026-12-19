@@ -1,11 +1,13 @@
 #include "nagram/messages/content.h"
 
 #include "nagram/core/options.h"
+#include "nagram/media/options.h"
 #include "nagram/messages/options.h"
 #include "data/data_message_reaction_id.h"
 #include "data/data_media_types.h"
 #include "data/data_peer.h"
 #include "history/history_item.h"
+#include "history/view/history_view_element.h"
 #include "history/view/media/history_view_similar_channels.h"
 #include "ui/rp_widget.h"
 
@@ -26,6 +28,19 @@ bool RevealMediaSpoiler(not_null<HistoryItem*> item) {
 
 bool HideQuickShare() {
 	return ForDevice().Get(kHideQuickShare);
+}
+
+bool HideOverlayInfo(not_null<const HistoryView::Element*> view) {
+	if (!ForDevice().Get(Media::kMediaInfoOnHover)) {
+		return false;
+	}
+	const auto item = view->data();
+	if (item->isSending()
+		|| item->hasFailed()
+		|| item->awaitingVideoProcessing()) {
+		return false;
+	}
+	return !view->delegate()->elementPointInside(view);
 }
 
 bool HideRecommendedChannels() {

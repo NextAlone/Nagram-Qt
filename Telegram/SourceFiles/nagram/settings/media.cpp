@@ -287,6 +287,10 @@ const auto kMeta = BuildHelper({
 		tr::lng_nagram_hide_sticker_time(),
 		u"nagram/media/hide-sticker-time"_q,
 		{ u"sticker"_q, u"time"_q });
+	AddToggle(builder, Media::kMediaInfoOnHover,
+		tr::lng_nagram_media_info_on_hover(),
+		u"nagram/media/info-on-hover"_q,
+		{ u"sticker"_q, u"GIF"_q, u"video"_q, u"photo"_q, u"media"_q, u"time"_q, u"hover"_q, u"ID"_q });
 	builder.addButton({
 		.id = u"nagram/media/recent-sticker-limit"_q,
 		.title = tr::lng_nagram_recent_sticker_limit(),

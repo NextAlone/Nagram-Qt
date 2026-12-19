@@ -154,6 +154,7 @@
 "lng_nagram_media" = "媒体与贴纸";
 "lng_nagram_sticker_scale" = "贴纸大小";
 "lng_nagram_hide_sticker_time" = "隐藏贴纸时间";
+"lng_nagram_media_info_on_hover" = "仅在鼠标悬停时显示媒体时间和 ID";
 "lng_nagram_recent_sticker_limit" = "最近使用贴纸显示数量";
 "lng_nagram_hide_group_stickers" = "隐藏群组贴纸";
 "lng_nagram_hide_recommended_stickers" = "隐藏推荐贴纸";

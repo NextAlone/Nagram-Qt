@@ -15,6 +15,10 @@ inline constexpr auto kHideStickerTime = Option<bool>{
 	"nagram.hideStickerTime", Scope::Device, false,
 	Category::Media, "lng_nagram_hide_sticker_time",
 	static_cast<unsigned>(Flag::RefreshMessageView) };
+inline constexpr auto kMediaInfoOnHover = Option<bool>{
+	"nagram.mediaInfoOnHover", Scope::Device, false,
+	Category::Media, "lng_nagram_media_info_on_hover",
+	static_cast<unsigned>(Flag::RefreshMessageView) };
 inline constexpr auto kRecentStickerLimit = Option<int>{
 	"nagram.recentStickerLimit", Scope::Device, 0,
 	Category::Media, "lng_nagram_recent_sticker_limit", 0,
@@ -69,6 +73,7 @@ inline constexpr auto kBlockArchiveAutoDownload = Option<bool>{
 inline void RegisterOptions(Registry &registry) {
 	Expects(registry.Add(kStickerScale));
 	Expects(registry.Add(kHideStickerTime));
+	Expects(registry.Add(kMediaInfoOnHover));
 	Expects(registry.Add(kRecentStickerLimit));
 	Expects(registry.Add(kHideGroupStickers));
 	Expects(registry.Add(kHideRecommendedStickers));

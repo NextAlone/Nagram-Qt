@@ -25,6 +25,8 @@ namespace Nagram::Messages {
 [[nodiscard]] bool RevealTextSpoilers();
 [[nodiscard]] bool RevealMediaSpoiler(not_null<HistoryItem*> item);
 [[nodiscard]] bool HideQuickShare();
+[[nodiscard]] bool HideOverlayInfo(
+	not_null<const HistoryView::Element*> view);
 [[nodiscard]] bool HideRecommendedChannels();
 [[nodiscard]] std::unique_ptr<HistoryView::Media> RecommendedChannelsMedia(
 	not_null<HistoryView::Element*> view);

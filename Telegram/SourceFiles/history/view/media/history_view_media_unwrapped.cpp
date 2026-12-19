@@ -7,6 +7,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "history/view/media/history_view_media_unwrapped.h"
 
+#include "nagram/messages/content.h"
+
 #include "data/data_session.h"
 #include "history/view/media/history_view_ephemeral_plate.h"
 #include "history/view/media/history_view_media_common.h"
@@ -449,10 +451,17 @@ PointState UnwrappedMedia::pointState(QPoint point) const {
 		: _contentSize.height();
 	const auto inner = QRect(usex, usey, usew, useh);
 
-	if (infoHeight
-		&& point.x() < calculateFullRight(inner)
-		&& point.y() > datey) {
-		return PointState::Inside;
+	if (infoHeight && !Nagram::Messages::HideOverlayInfo(_parent)) {
+		const auto fullRight = calculateFullRight(inner);
+		const auto infoLeft = std::min(
+			inner.x(),
+			fullRight - bottomInfoWidth());
+		if (point.x() >= infoLeft
+			&& point.x() < fullRight
+			&& point.y() > datey
+			&& point.y() < height()) {
+			return PointState::Inside;
+		}
 	}
 
 	return inner.contains(point) ? PointState::Inside : PointState::Outside;

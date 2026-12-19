@@ -118,6 +118,9 @@ class ElementDelegate {
 public:
 	virtual Context elementContext() = 0;
 	virtual bool elementUnderCursor(not_null<const Element*> view) = 0;
+	virtual bool elementPointInside(not_null<const Element*> view) {
+		return elementUnderCursor(view);
+	}
 	virtual SelectionModeResult elementInSelectionMode(
 		const Element *view) = 0;
 	virtual bool elementIntersectsRange(

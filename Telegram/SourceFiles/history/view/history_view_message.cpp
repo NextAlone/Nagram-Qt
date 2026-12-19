@@ -5477,7 +5477,10 @@ void Message::drawInfo(
 		int bottom,
 		int width,
 		InfoDisplayType type) const {
-	if (hidesBottomInfo() || !infoWidth()) {
+	if (hidesBottomInfo()
+		|| !infoWidth()
+		|| (type != InfoDisplayType::Default
+			&& Nagram::Messages::HideOverlayInfo(this))) {
 		return;
 	}
 	p.setFont(st::msgDateFont);
@@ -5536,7 +5539,9 @@ TextState Message::bottomInfoTextState(
 		int bottom,
 		QPoint point,
 		InfoDisplayType type) const {
-	if (hidesBottomInfo()) {
+	if (hidesBottomInfo()
+		|| (type != InfoDisplayType::Default
+			&& Nagram::Messages::HideOverlayInfo(this))) {
 		return {};
 	}
 	auto infoRight = right;

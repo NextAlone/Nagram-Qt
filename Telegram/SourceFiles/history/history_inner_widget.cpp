@@ -201,6 +201,10 @@ public:
 			not_null<const Element*> view) override {
 		return (Element::Moused() == view);
 	}
+	bool elementPointInside(
+			not_null<const Element*> view) override {
+		return (Element::Moused() == view) && (Element::Hovered() == view);
+	}
 	HistoryView::SelectionModeResult elementInSelectionMode(
 			const Element *view) override {
 		if (view && view->data()->isSponsored()) {
