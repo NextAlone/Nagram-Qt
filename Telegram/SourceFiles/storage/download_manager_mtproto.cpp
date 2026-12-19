@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "mtproto/facade.h"
 #include "mtproto/mtproto_auth_key.h"
 #include "mtproto/mtproto_response.h"
+#include "nagram/network/model.h"
 #include "nagram/network/runtime.h"
 
 namespace Storage {
@@ -83,25 +84,17 @@ bool DownloadManagerMtproto::Queue::empty() const {
 	return _tasks.empty();
 }
 
-auto DownloadManagerMtproto::Queue::nextTask(bool onlyHighestPriority) const
--> Task* {
-	if (_tasks.empty()) {
-		return nullptr;
-	}
-	const auto highestPriority = _tasks.front().priority;
-	const auto notHighestPriority = [&](const Enqueued &enqueued) {
-		return (enqueued.priority != highestPriority);
-	};
-	const auto till = (onlyHighestPriority && highestPriority > 0)
-		? ranges::find_if(_tasks, notHighestPriority)
-		: end(_tasks);
-	const auto readyToLoadPart = [&](const Enqueued &enqueued) {
-		return enqueued.task->readyToLoadPart();
-	};
-	const auto first = ranges::find_if(
-		ranges::make_subrange(begin(_tasks), till),
-		readyToLoadPart);
-	return (first != till) ? first->task.get() : nullptr;
+auto DownloadManagerMtproto::Queue::nextTask() const -> Task* {
+	const auto index = Nagram::Network::SelectNextDownloadTaskIndex(
+		_tasks,
+		[](const Enqueued &enqueued) { return enqueued.priority; },
+		[](const Enqueued &enqueued) {
+			return enqueued.task->readyToLoadPart();
+		},
+		[](const Enqueued &enqueued) {
+			return enqueued.task->hasActiveRequests();
+		});
+	return (index >= 0) ? _tasks[index].task.get() : nullptr;
 }
 
 void DownloadManagerMtproto::Queue::removeSession(int index) {
@@ -196,8 +189,7 @@ bool DownloadManagerMtproto::trySendNextPart(MTP::DcId dcId, Queue &queue) {
 	if (bestIndex < 0) {
 		return false;
 	}
-	const auto onlyHighestPriority = (balanceData.totalRequested > 0);
-	if (const auto task = queue.nextTask(onlyHighestPriority)) {
+	if (const auto task = queue.nextTask()) {
 		task->loadPart(bestIndex);
 		return true;
 	}
@@ -516,6 +508,12 @@ bool DownloadMtprotoTask::readyToLoadPart() const {
 		return false;
 	}
 	return !_resendOffsets.empty() || readyToRequest();
+}
+
+bool DownloadMtprotoTask::hasActiveRequests() const {
+	return ranges::any_of(_sentRequests, [](const auto &pair) {
+		return !pair.second.floodDelayed;
+	});
 }
 
 void DownloadMtprotoTask::loadPart(int sessionIndex) {
@@ -874,7 +872,9 @@ void DownloadMtprotoTask::placeSentRequest(
 
 	i->second.requestedInSession = amount;
 	i->second.sent = crl::now();
+	i->second.floodRetries = 0;
 	i->second.floodDelayed = false;
+	i->second.nonPremiumDelayed = false;
 
 	Ensures(ok1 && ok2);
 }
@@ -885,7 +885,8 @@ void DownloadMtprotoTask::subscribeToDelays() {
 	}
 	_owner->api().instance().nonPremiumDelayedRequests(
 	) | rpl::on_next([=](mtpRequestId id) {
-		if (_sentRequests.contains(id)) {
+		if (const auto i = _sentRequests.find(id); i != end(_sentRequests)) {
+			i->second.nonPremiumDelayed = true;
 			if (const auto documentId = objectId()) {
 				const auto type = v::get<StorageFileLocation>(
 					_location.data).type();
@@ -898,8 +899,23 @@ void DownloadMtprotoTask::subscribeToDelays() {
 	_owner->api().instance().floodDelayedRequests(
 	) | rpl::on_next([=](mtpRequestId id) {
 		const auto i = _sentRequests.find(id);
-		if (i != end(_sentRequests)) {
-			i->second.floodDelayed = true;
+		if (i == end(_sentRequests)) {
+			return;
+		}
+		const auto firstDelay = !std::exchange(i->second.floodDelayed, true);
+		const auto retries = ++i->second.floodRetries;
+		const auto elapsed = crl::now() - i->second.sent;
+		if (Nagram::Network::ShouldAbortDownloadFloodWait(
+				retries,
+				elapsed,
+				i->second.nonPremiumDelayed)) {
+			crl::on_main(this, [=] {
+				abortFloodDelayedRequest(id);
+			});
+		} else if (firstDelay) {
+			crl::on_main(this, [=] {
+				_owner->checkSendNextAfterSuccess(dcId());
+			});
 		}
 	}, _delaysLifetime);
 }
@@ -994,6 +1010,17 @@ void DownloadMtprotoTask::failRequest(mtpRequestId requestId) {
 
 	// 'this' may be deleted at this point.
 	owner->checkSendNextAfterSuccess(dcId);
+}
+
+void DownloadMtprotoTask::abortFloodDelayedRequest(mtpRequestId requestId) {
+	if (!_sentRequests.contains(requestId)) {
+		return;
+	}
+	LOG(("Download Error: Aborting stuck flood-delayed request %1 on DC %2."
+		).arg(requestId
+		).arg(dcId()));
+	api().request(requestId).cancel();
+	failRequest(requestId);
 }
 
 void DownloadMtprotoTask::failFinishedRequest(

@@ -72,7 +72,7 @@ private:
 		void remove(not_null<Task*> task);
 		void resetGeneration();
 		[[nodiscard]] bool empty() const;
-		[[nodiscard]] Task *nextTask(bool onlyHighestPriority) const;
+		[[nodiscard]] Task *nextTask() const;
 		void removeSession(int index);
 
 	private:
@@ -161,6 +161,7 @@ public:
 
 	[[nodiscard]] virtual bool readyToRequest() const = 0;
 	[[nodiscard]] bool readyToLoadPart() const;
+	[[nodiscard]] bool hasActiveRequests() const;
 	void loadPart(int sessionIndex);
 	void removeSession(int sessionIndex);
 
@@ -188,7 +189,9 @@ private:
 		mutable int sessionIndex = 0;
 		int requestedInSession = 0;
 		crl::time sent = 0;
+		int floodRetries = 0;
 		bool floodDelayed = false;
+		bool nonPremiumDelayed = false;
 
 		inline bool operator<(const RequestData &other) const {
 			return offset < other.offset;
@@ -220,6 +223,7 @@ private:
 
 	void cancelRequest(mtpRequestId requestId);
 	void failRequest(mtpRequestId requestId);
+	void abortFloodDelayedRequest(mtpRequestId requestId);
 	void failFinishedRequest(const RequestData &requestData, bool hashes);
 	void makeRequest(const RequestData &requestData);
 	void normalPartLoaded(

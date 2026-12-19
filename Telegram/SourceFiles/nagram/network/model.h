@@ -45,6 +45,8 @@ inline constexpr auto kMaxDownloadSessions = 16;
 inline constexpr auto kMinDownloadWindow = 4 * kDownloadPart;
 inline constexpr auto kMaxDownloadWindow = 16 * kDownloadPart;
 inline constexpr auto kMaxStreamingDownloaderRequests = 32;
+inline constexpr auto kMaxDownloadFloodRetries = 8;
+inline constexpr auto kMinDownloadFloodAbortMs = qint64(60 * 1000);
 inline constexpr auto kBoostedUploadPart = 512 * 1024;
 inline constexpr auto kBoostedUploadFrom = 1024 * 1024;
 
@@ -66,6 +68,38 @@ struct DownloadParams {
 [[nodiscard]] int ResolveStreamingDownloaderLimit(
 	const QString &boost,
 	int upstream);
+[[nodiscard]] bool ShouldAbortDownloadFloodWait(
+	int retries,
+	qint64 elapsedMs,
+	bool nonPremiumDelayed);
 [[nodiscard]] int UploadPartSize(bool boost, qint64 size);
+
+template <
+	typename Range,
+	typename GetPriority,
+	typename IsReady,
+	typename HasActive>
+[[nodiscard]] int SelectNextDownloadTaskIndex(
+		const Range &tasks,
+		GetPriority &&getPriority,
+		IsReady &&isReady,
+		HasActive &&hasActive) {
+	auto blockingPriority = 0;
+	auto index = 0;
+	for (const auto &enqueued : tasks) {
+		const auto priority = getPriority(enqueued);
+		if (blockingPriority > 0 && priority < blockingPriority) {
+			return -1;
+		}
+		if (isReady(enqueued)) {
+			return index;
+		}
+		if (priority > 0 && hasActive(enqueued)) {
+			blockingPriority = priority;
+		}
+		++index;
+	}
+	return -1;
+}
 
 } // namespace Nagram::Network

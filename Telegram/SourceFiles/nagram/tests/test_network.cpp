@@ -375,6 +375,74 @@ void TestUploadPartSize() {
 	}
 }
 
+void TestDownloadScheduling() {
+	using namespace Nagram::Network;
+	struct Task {
+		int priority = 0;
+		bool ready = false;
+		bool active = false;
+	};
+	const auto select = [](const std::vector<Task> &tasks) {
+		return SelectNextDownloadTaskIndex(
+			tasks,
+			[](const Task &task) { return task.priority; },
+			[](const Task &task) { return task.ready; },
+			[](const Task &task) { return task.active; });
+	};
+	Require(select({}) == -1, "empty queue");
+	Require(select({
+		{ 1, true, false },
+		{ 0, true, false },
+	}) == 0, "ready high-priority task must be picked first");
+	Require(select({
+		{ 1, false, true },
+		{ 0, true, false },
+	}) == -1, "active high-priority task must block lower priority");
+	Require(select({
+		{ 1, false, true },
+		{ 1, true, false },
+		{ 0, true, false },
+	}) == 1, "active high-priority task must allow same-priority sibling");
+	Require(select({
+		{ 1, false, false },
+		{ 0, true, false },
+	}) == 1, "flood-delayed high-priority task must not starve lower priority");
+	Require(select({
+		{ 2, false, false },
+		{ 1, false, true },
+		{ 0, true, false },
+	}) == -1, "lower active positive priority must still block below it");
+	Require(select({
+		{ 2, false, false },
+		{ 1, true, false },
+		{ 0, true, false },
+	}) == 1, "flood-delayed priority 2 must fall through to ready priority 1");
+	Require(select({
+		{ 0, false, true },
+		{ -1, true, false },
+	}) == 1, "priority 0 must never block lower priorities");
+}
+
+void TestDownloadFloodAbort() {
+	using namespace Nagram::Network;
+	Require(!ShouldAbortDownloadFloodWait(
+		kMaxDownloadFloodRetries * 4,
+		kMinDownloadFloodAbortMs * 10,
+		true), "non-premium delayed downloads must never abort");
+	Require(!ShouldAbortDownloadFloodWait(
+		kMaxDownloadFloodRetries - 1,
+		kMinDownloadFloodAbortMs,
+		false), "flood abort requires reaching retry threshold");
+	Require(!ShouldAbortDownloadFloodWait(
+		kMaxDownloadFloodRetries,
+		kMinDownloadFloodAbortMs - 1,
+		false), "flood abort requires reaching elapsed time threshold");
+	Require(ShouldAbortDownloadFloodWait(
+		kMaxDownloadFloodRetries,
+		kMinDownloadFloodAbortMs,
+		false), "stuck flood-delayed download must abort");
+}
+
 } // namespace
 
 void TestNetwork() {
@@ -385,6 +453,8 @@ void TestNetwork() {
 	TestDohEndpoint();
 	TestTransferOptions();
 	TestDownloadParams();
+	TestDownloadScheduling();
+	TestDownloadFloodAbort();
 	TestUploadPartSize();
 	std::cout << "PASS: Nagram network options" << std::endl;
 }

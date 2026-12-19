@@ -154,6 +154,15 @@ int ResolveStreamingDownloaderLimit(const QString &boost, int upstream) {
 	return upstream;
 }
 
+bool ShouldAbortDownloadFloodWait(
+		int retries,
+		qint64 elapsedMs,
+		bool nonPremiumDelayed) {
+	return !nonPremiumDelayed
+		&& retries >= kMaxDownloadFloodRetries
+		&& elapsedMs >= kMinDownloadFloodAbortMs;
+}
+
 int UploadPartSize(bool boost, qint64 size) {
 	return (boost && size >= kBoostedUploadFrom) ? kBoostedUploadPart : 0;
 }
