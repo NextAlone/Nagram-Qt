@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/session/session_show.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
+#include "nagram/compose/confirm.h"
 #include "payments/ui/payments_reaction_box.h"
 #include "settings/settings_credits_graphics.h"
 #include "ui/effects/reaction_fly_animation.h"
@@ -66,32 +67,50 @@ void TryAddingPaidReaction(
 	if (!item) {
 		return;
 	}
-	const auto done = [=](Settings::SmallBalanceResult result) {
-		if (result == Settings::SmallBalanceResult::Success
-			|| result == Settings::SmallBalanceResult::Already) {
-			if (const auto item = checkItem()) {
-				item->addPaidReaction(count, shownPeer);
-				if (const auto view = count ? weakView.get() : nullptr) {
-					const auto history = view->history();
-					history->owner().notifyViewPaidReactionSent(view);
-					view->animateReaction({
-						.id = Data::ReactionId::Paid(),
-					});
+	const auto proceed = [=] {
+		if (!checkItem()) {
+			return;
+		}
+		const auto done = [=](Settings::SmallBalanceResult result) {
+			if (result == Settings::SmallBalanceResult::Success
+				|| result == Settings::SmallBalanceResult::Already) {
+				if (const auto item = checkItem()) {
+					item->addPaidReaction(count, shownPeer);
+					if (const auto view = count ? weakView.get() : nullptr) {
+						const auto history = view->history();
+						history->owner().notifyViewPaidReactionSent(view);
+						view->animateReaction({
+							.id = Data::ReactionId::Paid(),
+						});
+					}
+					if (const auto onstack = finished) {
+						onstack(true);
+					}
 				}
-				if (const auto onstack = finished) {
-					onstack(true);
-				}
+			} else if (const auto onstack = finished) {
+				onstack(false);
 			}
-		} else if (const auto onstack = finished) {
+		};
+		const auto channelId = peerToChannel(itemId.peer);
+		Settings::MaybeRequestBalanceIncrease(
+			show,
+			count,
+			Settings::SmallBalanceReaction{ .channelId = channelId },
+			done);
+	};
+	const auto cancelled = [=] {
+		if (const auto onstack = finished) {
 			onstack(false);
 		}
 	};
-	const auto channelId = peerToChannel(itemId.peer);
-	Settings::MaybeRequestBalanceIncrease(
-		show,
-		count,
-		Settings::SmallBalanceReaction{ .channelId = channelId },
-		done);
+	if (Nagram::Compose::ConfirmPaidReactionBeforeSend(
+			show,
+			count,
+			proceed,
+			cancelled)) {
+		return;
+	}
+	proceed();
 }
 
 } // namespace

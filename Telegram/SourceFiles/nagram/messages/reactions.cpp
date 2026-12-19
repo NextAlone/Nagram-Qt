@@ -10,6 +10,7 @@
 #include "history/view/history_view_element.h"
 #include "history/view/reactions/history_view_reactions.h"
 #include "history/view/reactions/history_view_reactions_button.h"
+#include "main/main_session.h"
 
 namespace Nagram::Messages {
 
@@ -21,6 +22,25 @@ bool ReactionsHidden(not_null<const PeerData*> peer) {
 			: peer->isBroadcast()
 			? kHideChannelReactions
 			: kHideGroupReactions);
+}
+
+bool HideChannelStarsReaction(not_null<const Main::Session*> session) {
+	return PremiumOptionActive(
+		session->premium(),
+		ForDevice().Get(kHideChannelStarsReaction));
+}
+
+void StripHiddenChannelPaidReactions(
+		not_null<const Main::Session*> session,
+		Data::PossibleItemReactionsRef &result) {
+	if (!HideChannelStarsReaction(session)) {
+		return;
+	}
+	result.recent.erase(
+		ranges::remove_if(result.recent, [](not_null<const Data::Reaction*> r) {
+			return r->id.paid();
+		}),
+		result.recent.end());
 }
 
 HistoryView::Reactions::InlineListData FilterInlineReactions(
@@ -42,10 +62,13 @@ HistoryView::Reactions::ButtonParameters FilterReactionButton(
 
 Data::PossibleItemReactionsRef MenuReactions(
 		not_null<HistoryItem*> item) {
-	return (ForDevice().Get(kHideReactionMenu)
-		|| (item->reactionsAreTags() && HideSavedTags()))
-		? Data::PossibleItemReactionsRef()
-		: Data::LookupPossibleReactions(item, true);
+	if (ForDevice().Get(kHideReactionMenu)
+		|| (item->reactionsAreTags() && HideSavedTags())) {
+		return Data::PossibleItemReactionsRef();
+	}
+	auto result = Data::LookupPossibleReactions(item, true);
+	StripHiddenChannelPaidReactions(&item->history()->session(), result);
+	return result;
 }
 
 bool AllowReactionSelector(bool hasSelection) {

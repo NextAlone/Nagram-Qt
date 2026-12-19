@@ -22,6 +22,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item.h"
 #include "lang/lang_tag.h"
 #include "main/main_session.h"
+#include "nagram/messages/reactions.h"
 #include "ui/chat/chat_style.h"
 #include "ui/effects/reaction_fly_animation.h"
 #include "ui/effects/ripple_animation.h"
@@ -908,6 +909,10 @@ InlineListData InlineListDataFromMessage(not_null<Element*> view) {
 
 	const auto shouldAddEmptyPaidButton = [&] {
 		if (view->context() == Context::ChatPreview) {
+			return false;
+		}
+		if (Nagram::Messages::HideChannelStarsReaction(
+				&item->history()->session())) {
 			return false;
 		}
 		if (result.reactions.empty()) {

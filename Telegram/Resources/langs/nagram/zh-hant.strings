@@ -878,3 +878,8 @@
 "lng_nagram_sync_offer_text" = "Nagram 現在可以把設定備份儲存到 Telegram 雲端儲存，不再需要收藏夾裡的檔案。建議使用雲端儲存：聊天中不會出現任何訊息，備份也不會被誤刪。收藏夾裡已有的備份檔案會保留，直到你自己刪除。之後可以在 Nagram 設定中變更。";
 "lng_nagram_sync_offer_cloud" = "使用雲端儲存";
 "lng_nagram_sync_offer_saved" = "繼續用收藏夾";
+"lng_nagram_hide_channel_stars_reaction" = "隱藏頻道傳送 Star 表情回應";
+"lng_nagram_confirm_stars_reaction" = "傳送 Star 表情回應前確認";
+"lng_nagram_premium_required" = "需要 Telegram Premium";
+"lng_nagram_confirm_send_stars_reaction_one" = "確定傳送 1 個 Star 表情回應嗎？";
+"lng_nagram_confirm_send_stars_reaction_many" = "確定傳送 {amount} 個 Star 表情回應嗎？";

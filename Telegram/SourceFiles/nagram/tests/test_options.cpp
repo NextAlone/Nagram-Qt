@@ -157,14 +157,19 @@ void TestOptions() {
 	Require(registry.All().size() == 1, "registry count");
 	auto messages = Registry();
 	Messages::RegisterOptions(messages);
-	Require(messages.All().size() == 34, "message option count");
+	Require(messages.All().size() == 35, "message option count");
 	auto refreshCount = 0;
 	for (const auto &entry : messages.All()) {
 		Require(entry.scope == Scope::Device, "message option scope");
 		Require(entry.category == Category::Messages, "message option category");
 		refreshCount += messages.HasFlag(entry.key, Flag::RefreshMessageView);
 	}
-	Require(refreshCount == 24, "message refresh option count");
+	Require(refreshCount == 25, "message refresh option count");
+	Require(!Messages::PremiumOptionActive(false, false)
+		&& !Messages::PremiumOptionActive(false, true)
+		&& !Messages::PremiumOptionActive(true, false)
+		&& Messages::PremiumOptionActive(true, true),
+		"premium option gating");
 	Require(Messages::kReadingChinese.validate(0)
 		&& Messages::kReadingChinese.validate(1)
 		&& Messages::kReadingChinese.validate(2)
@@ -330,7 +335,7 @@ void TestOptions() {
 		"notification delay bounds");
 	auto compose = Registry();
 	Compose::RegisterOptions(compose);
-	Require(compose.All().size() == 32, "compose option count");
+	Require(compose.All().size() == 33, "compose option count");
 	Require(Compose::kDefaultCodeLanguage.validate(QString::fromLatin1("cpp"))
 		&& !Compose::kDefaultCodeLanguage.validate(QString::fromLatin1("c++!")),
 		"code language validation");
@@ -359,6 +364,7 @@ void TestOptions() {
 			&& entry.key != Compose::kPreviewVoice.key
 			&& entry.key != Compose::kPreviewRoundVideo.key
 			&& entry.key != Compose::kConfirmPrivateCall.key
+			&& entry.key != Compose::kConfirmStarsReaction.key
 			&& entry.key != Compose::kForwardBeforeComment.key) {
 			Require(compose.HasFlag(entry.key, Flag::RefreshComposeButtons),
 				"compose button refresh flag");

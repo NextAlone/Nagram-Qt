@@ -882,3 +882,8 @@ Telegram/cmake/td_lang.cmake. Every key uses the lng_nagram_ prefix.
 "lng_nagram_sync_offer_text" = "Nagram can now keep the settings backup in Telegram cloud storage instead of a file in Saved Messages. This is recommended: no message appears in your chats and the backup cannot be deleted by accident. The file already in Saved Messages stays there until you delete it. You can change this later in Nagram settings.";
 "lng_nagram_sync_offer_cloud" = "Use cloud storage";
 "lng_nagram_sync_offer_saved" = "Keep Saved Messages";
+"lng_nagram_hide_channel_stars_reaction" = "Hide channel Star reaction sending";
+"lng_nagram_confirm_stars_reaction" = "Confirm before sending Star reactions";
+"lng_nagram_premium_required" = "Requires Telegram Premium";
+"lng_nagram_confirm_send_stars_reaction_one" = "Send 1 Star reaction?";
+"lng_nagram_confirm_send_stars_reaction_many" = "Send {amount} Stars reaction?";

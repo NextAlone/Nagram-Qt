@@ -19,6 +19,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item.h"
 #include "lang/lang_keys.h"
 #include "main/main_session.h"
+#include "nagram/core/options.h"
+#include "nagram/messages/options.h"
+#include "nagram/messages/reactions.h"
 #include "ui/chat/chat_style.h"
 #include "ui/widgets/popup_menu.h"
 #include "ui/ui_utility.h"
@@ -863,7 +866,11 @@ void SetupManagerList(
 		const auto push = [=] {
 			state->timer.cancel();
 			if (const auto item = state->item) {
-				manager->applyList(Data::LookupPossibleReactions(item));
+				auto list = Data::LookupPossibleReactions(item);
+				Nagram::Messages::StripHiddenChannelPaidReactions(
+					&item->history()->session(),
+					list);
+				manager->applyList(list);
 			}
 		};
 		state->timer.setCallback(push);
@@ -872,6 +879,12 @@ void SetupManagerList(
 			state->session = session;
 			Data::AmPremiumValue(
 				session
+			) | rpl::skip(
+				1
+			) | rpl::on_next(push, state->sessionLifetime);
+
+			Nagram::ForDevice().Value(
+				Nagram::Messages::kHideChannelStarsReaction
 			) | rpl::skip(
 				1
 			) | rpl::on_next(push, state->sessionLifetime);

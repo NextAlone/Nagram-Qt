@@ -4,7 +4,9 @@
 #include "nagram/compose/text.h"
 #include "nagram/messages/reading.h"
 #include "nagram/settings/home.h"
+#include "data/data_peer_values.h"
 #include "lang/lang_keys.h"
+#include "main/main_session.h"
 #include "settings/settings_builder.h"
 #include "settings/settings_common_session.h"
 #include "ui/vertical_list.h"
@@ -58,6 +60,50 @@ void AddToggle(
 	if (button) {
 		button->toggledChanges(
 		) | rpl::on_next([option](bool value) {
+			Expects(ForDevice().Set(option, value));
+		}, button->lifetime());
+	}
+}
+
+void AddPremiumToggle(
+		SectionBuilder &builder,
+		const Option<bool> &option,
+		rpl::producer<QString> title,
+		QString id,
+		QStringList keywords) {
+	const auto session = builder.session();
+	const auto controller = builder.controller();
+	auto premium = Data::AmPremiumValue(session);
+	const auto button = builder.addButton({
+		.id = std::move(id),
+		.title = std::move(title),
+		.st = &st::settingsButtonNoIconLocked,
+		.keywords = std::move(keywords),
+	});
+	if (button) {
+		const auto turnOff = button->lifetime().make_state<
+			rpl::event_stream<bool>>();
+		button->toggleOn(rpl::merge(
+			rpl::combine(
+				ForDevice().Value(option),
+				rpl::duplicate(premium),
+				rpl::mappers::_1 && rpl::mappers::_2),
+			turnOff->events()));
+		rpl::duplicate(premium) | rpl::on_next([button](bool value) {
+			button->setToggleLocked(!value);
+		}, button->lifetime());
+		button->toggledChanges(
+		) | rpl::on_next([=](bool value) {
+			if (!session->premium()) {
+				if (value) {
+					turnOff->fire(false);
+					if (controller) {
+						controller->showToast(
+							tr::lng_nagram_premium_required(tr::now));
+					}
+				}
+				return;
+			}
 			Expects(ForDevice().Set(option, value));
 		}, button->lifetime());
 	}
@@ -355,6 +401,10 @@ const auto kMeta = BuildHelper({
 		tr::lng_nagram_confirm_private_call(),
 		u"nagram/compose/confirm-private-call"_q,
 		{ u"call"_q, u"confirm"_q });
+	AddPremiumToggle(builder, Compose::kConfirmStarsReaction,
+		tr::lng_nagram_confirm_stars_reaction(),
+		u"nagram/compose/confirm-stars-reaction"_q,
+		{ u"Stars"_q, u"reaction"_q, u"confirm"_q, u"Premium"_q });
 	builder.addSubsectionTitle({
 		.id = u"nagram/compose/forwarding"_q,
 		.title = tr::lng_nagram_forwarding(),

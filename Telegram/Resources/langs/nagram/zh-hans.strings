@@ -878,3 +878,8 @@
 "lng_nagram_sync_offer_text" = "Nagram 现在可以把设置备份保存到 Telegram 云存储，不再需要收藏夹里的文件。推荐使用云存储：聊天中不会出现任何消息，备份也不会被误删。收藏夹里已有的备份文件会保留，直到你自己删除。之后可以在 Nagram 设置中更改。";
 "lng_nagram_sync_offer_cloud" = "使用云存储";
 "lng_nagram_sync_offer_saved" = "继续用收藏夹";
+"lng_nagram_hide_channel_stars_reaction" = "隐藏频道发送 Star 表情回应";
+"lng_nagram_confirm_stars_reaction" = "发送 Star 表情回应前确认";
+"lng_nagram_premium_required" = "需要 Telegram Premium";
+"lng_nagram_confirm_send_stars_reaction_one" = "确定发送 1 个 Star 表情回应吗？";
+"lng_nagram_confirm_send_stars_reaction_many" = "确定发送 {amount} 个 Star 表情回应吗？";

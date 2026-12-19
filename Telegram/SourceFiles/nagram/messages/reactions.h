@@ -5,6 +5,9 @@
 class PeerData;
 class HistoryItem;
 
+namespace Main {
+class Session;
+} // namespace Main
 namespace Data {
 struct PossibleItemReactionsRef;
 } // namespace Data
@@ -19,6 +22,11 @@ struct InlineListData;
 namespace Nagram::Messages {
 
 [[nodiscard]] bool ReactionsHidden(not_null<const PeerData*> peer);
+[[nodiscard]] bool HideChannelStarsReaction(
+	not_null<const Main::Session*> session);
+void StripHiddenChannelPaidReactions(
+	not_null<const Main::Session*> session,
+	Data::PossibleItemReactionsRef &result);
 [[nodiscard]] HistoryView::Reactions::InlineListData FilterInlineReactions(
 	not_null<HistoryView::Element*> view,
 	HistoryView::Reactions::InlineListData data);

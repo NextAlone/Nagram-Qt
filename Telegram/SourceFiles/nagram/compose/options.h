@@ -130,6 +130,9 @@ inline constexpr auto kPreviewVoice = Option<bool>{
 inline constexpr auto kPreviewRoundVideo = Option<bool>{
 	"nagram.previewRoundVideo", Scope::Device, false,
 	Category::Compose, "lng_nagram_preview_round_video" };
+inline constexpr auto kConfirmStarsReaction = Option<bool>{
+	"nagram.confirmStarsReaction", Scope::Device, false,
+	Category::Compose, "lng_nagram_confirm_stars_reaction" };
 inline constexpr auto kConfirmPrivateCall = Option<bool>{
 	"nagram.confirmPrivateCall", Scope::Device, false,
 	Category::Compose, "lng_nagram_confirm_private_call" };
@@ -168,6 +171,7 @@ inline void RegisterOptions(Registry &registry) {
 	Expects(registry.Add(kConfirmGif));
 	Expects(registry.Add(kPreviewVoice));
 	Expects(registry.Add(kPreviewRoundVideo));
+	Expects(registry.Add(kConfirmStarsReaction));
 	Expects(registry.Add(kConfirmPrivateCall));
 	Expects(registry.Add(kForwardBeforeComment));
 }

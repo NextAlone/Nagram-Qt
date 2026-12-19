@@ -10,6 +10,7 @@ class DocumentData;
 class PeerData;
 
 namespace Main {
+class Session;
 class SessionShow;
 } // namespace Main
 
@@ -25,6 +26,13 @@ namespace Nagram::Compose {
 	std::shared_ptr<Ui::Show> show,
 	DocumentData *document,
 	Fn<void()> resend);
+[[nodiscard]] bool ConfirmStarsReaction(
+	gsl::not_null<const Main::Session*> session);
+[[nodiscard]] bool ConfirmPaidReactionBeforeSend(
+	std::shared_ptr<Main::SessionShow> show,
+	int count,
+	Fn<void()> proceed,
+	Fn<void()> cancelled);
 [[nodiscard]] bool TranslateBeforeSend(
 	std::shared_ptr<Main::SessionShow> show,
 	gsl::not_null<PeerData*> peer,

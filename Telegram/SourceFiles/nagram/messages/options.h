@@ -65,6 +65,9 @@ inline constexpr auto kHideGroupReactions = Option<bool>{
 inline constexpr auto kHideChannelReactions = Option<bool>{
 	"nagram.hideChannelReactions", Scope::Device, false,
 	Category::Messages, "lng_nagram_hide_channel_reactions", kRefreshMessageView };
+inline constexpr auto kHideChannelStarsReaction = Option<bool>{
+	"nagram.hideChannelStarsReaction", Scope::Device, false,
+	Category::Messages, "lng_nagram_hide_channel_stars_reaction", kRefreshMessageView };
 inline constexpr auto kHideReactionMenu = Option<bool>{
 	"nagram.hideReactionMenu", Scope::Device, false,
 	Category::Messages, "lng_nagram_hide_reaction_menu" };
@@ -139,6 +142,7 @@ inline void RegisterOptions(Registry &registry) {
 	Expects(registry.Add(kHidePrivateReactions));
 	Expects(registry.Add(kHideGroupReactions));
 	Expects(registry.Add(kHideChannelReactions));
+	Expects(registry.Add(kHideChannelStarsReaction));
 	Expects(registry.Add(kHideReactionMenu));
 	Expects(registry.Add(kHideReactionMenuWhenSelecting));
 	Expects(registry.Add(kMoveWhoReactedToTop));
@@ -157,6 +161,10 @@ inline void RegisterOptions(Registry &registry) {
 	Expects(registry.Add(kHidePrivateChatActivities));
 	Expects(registry.Add(kReadingSpacing));
 	Expects(registry.Add(kReadingChinese));
+}
+
+[[nodiscard]] inline bool PremiumOptionActive(bool premium, bool enabled) {
+	return premium && enabled;
 }
 
 inline void MigrateMessageIdPlace(Options &options) {

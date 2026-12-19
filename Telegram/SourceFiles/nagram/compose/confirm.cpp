@@ -2,7 +2,10 @@
 
 #include "data/data_document.h"
 #include "lang/lang_keys.h"
+#include "main/main_session.h"
+#include "main/session/session_show.h"
 #include "nagram/compose/options.h"
+#include "nagram/messages/options.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/layers/show.h"
 
@@ -55,6 +58,53 @@ bool ConfirmBeforeSend(
 			close();
 			LastConfirmed = { .id = id, .at = crl::now() };
 			resend();
+		},
+		.confirmText = tr::lng_send_button(),
+	}));
+	return true;
+}
+
+bool ConfirmStarsReaction(not_null<const Main::Session*> session) {
+	return Messages::PremiumOptionActive(
+		session->premium(),
+		ForDevice().Get(kConfirmStarsReaction));
+}
+
+bool ConfirmPaidReactionBeforeSend(
+		std::shared_ptr<Main::SessionShow> show,
+		int count,
+		Fn<void()> proceed,
+		Fn<void()> cancelled) {
+	if (count <= 0 || !show || !ConfirmStarsReaction(&show->session())) {
+		return false;
+	}
+	const auto decided = std::make_shared<bool>(false);
+	auto text = (count == 1)
+		? tr::lng_nagram_confirm_send_stars_reaction_one()
+		: tr::lng_nagram_confirm_send_stars_reaction_many(
+			lt_amount,
+			rpl::single(QString::number(count)));
+	show->showBox(Ui::MakeConfirmBox({
+		.text = std::move(text),
+		.confirmed = [=](Fn<void()> close) {
+			if (*decided) {
+				close();
+				return;
+			}
+			*decided = true;
+			close();
+			if (proceed) {
+				proceed();
+			}
+		},
+		.cancelled = [=](Fn<void()> close) {
+			close();
+			if (!*decided) {
+				*decided = true;
+				if (cancelled) {
+					cancelled();
+				}
+			}
 		},
 		.confirmText = tr::lng_send_button(),
 	}));
