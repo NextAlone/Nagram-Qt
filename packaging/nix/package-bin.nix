@@ -31,9 +31,15 @@ let
       runHook preInstall
 
       install -Dm755 Nagram $out/bin/Nagram
-      # The binary starts the widget helper from NagramDesktop/ beside it.
-      install -Dm755 NagramDesktop/TelegramWidgetHelper \
-        $out/bin/NagramDesktop/TelegramWidgetHelper
+      # Older releases ship the widget helper under TelegramDesktop/,
+      # newer releases under NagramDesktop/.
+      if [ -f NagramDesktop/TelegramWidgetHelper ]; then
+        install -Dm755 NagramDesktop/TelegramWidgetHelper \
+          $out/bin/NagramDesktop/TelegramWidgetHelper
+      elif [ -f TelegramDesktop/TelegramWidgetHelper ]; then
+        install -Dm755 TelegramDesktop/TelegramWidgetHelper \
+          $out/bin/TelegramDesktop/TelegramWidgetHelper
+      fi
       cp -r share $out/share
 
       # Nix updates this copy, so the built-in updater is switched off.

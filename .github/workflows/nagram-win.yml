@@ -424,6 +424,12 @@ jobs:
           cd %TBUILD%\%REPO_NAME%
           python tools\nagram\smoke_test.py out\%BUILD_CONFIG%\Nagram.exe
 
+      - name: Check Windows 7 imports.
+        if: env.ONLY_CACHE == 'false' && matrix.arch == 'x64'
+        run: |
+          cd %TBUILD%\%REPO_NAME%
+          python Telegram\build\check_win7_imports.py out\%BUILD_CONFIG%\Nagram.exe
+
       - name: Move artifact.
         if: env.UPLOAD_ARTIFACT == 'true'
         env:

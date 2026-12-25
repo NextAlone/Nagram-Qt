@@ -16,6 +16,7 @@
 #include <QtCore/QJsonArray>
 #include <QtCore/QCache>
 #include <QtCore/QHash>
+#include <QtCore/QSet>
 
 #include <array>
 
@@ -74,15 +75,34 @@ QString Searchable(not_null<HistoryItem*> item) {
 	return result;
 }
 
+QSet<QString> ParseHiddenAuthors(const QByteArray &raw) {
+	auto result = QSet<QString>();
+	if (raw.isEmpty()) {
+		return result;
+	}
+	const auto config = QJsonDocument::fromJson(raw).object();
+	for (const auto &value : config.value(u"hiddenAuthors"_q).toArray()) {
+		if (const auto id = value.toString(); !id.isEmpty()) {
+			result.insert(id);
+		}
+	}
+	return result;
+}
+
+struct ResolvedPlace {
+	Resolved resolved;
+	QSet<QString> hiddenAuthors;
+};
+
 struct ResolvedCache {
 	Main::Session *session = nullptr;
 	QByteArray account;
 	QByteArray global;
 	QByteArray scopes;
-	QHash<QString, Resolved> places;
+	QHash<QString, ResolvedPlace> places;
 };
 
-Resolved ResolveFor(
+const ResolvedPlace &ResolveFor(
 		not_null<Main::Session*> session,
 		const QString &peer,
 		const QString &topic) {
@@ -90,27 +110,33 @@ Resolved ResolveFor(
 	const auto account = ForAccount(session).Get(kRules);
 	const auto global = ForDevice().Get(kGlobalRules);
 	const auto scopes = ForAccount(session).Get(kScopes);
-	if (global.isEmpty() && scopes.isEmpty()) {
-		return { .config = account };
-	}
 	if (cache.session != session
 		|| cache.account != account
 		|| cache.global != global
 		|| cache.scopes != scopes) {
 		cache = { session, account, global, scopes };
 	}
-	const auto place = peer + u':' + topic;
+	const auto place = (global.isEmpty() && scopes.isEmpty())
+		? QString()
+		: (peer + u':' + topic);
 	const auto found = cache.places.constFind(place);
 	if (found != cache.places.cend()) {
 		return *found;
 	}
-	const auto result = Resolve(account, global, scopes, peer, topic);
+	const auto result = (global.isEmpty() && scopes.isEmpty())
+		? Resolved{ .config = account }
+		: Resolve(account, global, scopes, peer, topic);
 	if (!result.error.isEmpty()) {
 		LOG(("Nagram filter: %1 (chat %2, topic %3).")
 			.arg(result.error, peer, topic));
 	}
-	cache.places.insert(place, result);
-	return result;
+	auto hiddenAuthors = result.error.isEmpty()
+		? ParseHiddenAuthors(result.config)
+		: QSet<QString>();
+	return *cache.places.insert(place, ResolvedPlace{
+		.resolved = result,
+		.hiddenAuthors = std::move(hiddenAuthors),
+	});
 }
 
 } // namespace
@@ -124,24 +150,24 @@ Result Project(HistoryItem *item, const TextWithEntities &source) {
 	}
 	const auto peer = item->history()->peer;
 	const auto peerId = QString::number(SerializePeerId(peer->id));
-	const auto resolved = ResolveFor(
+	const auto &place = ResolveFor(
 		&item->history()->session(),
 		peerId,
 		QString::number(peer->isForum() ? item->topicRootId().bare : 0));
+	const auto &resolved = place.resolved;
 	const auto &raw = resolved.config;
 	if (!resolved.error.isEmpty()) {
 		return { .text = source, .error = resolved.error };
 	} else if (raw.isEmpty()) {
 		return { .text = source };
 	}
-	const auto config = QJsonDocument::fromJson(raw).object();
 	const auto forwarded = item->Get<HistoryMessageForwarded>();
 	const auto sources = std::array<PeerData*, 3>{
 		item->from().get(),
 		forwarded ? forwarded->originalSender : nullptr,
 		item->viaBot(),
 	};
-	const auto hiddenAuthors = config.value(u"hiddenAuthors"_q).toArray();
+	const auto &hiddenAuthors = place.hiddenAuthors;
 	auto author = QString();
 	auto blocked = false;
 	for (const auto &source : sources) {

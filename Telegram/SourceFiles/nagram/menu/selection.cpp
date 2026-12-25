@@ -1,5 +1,6 @@
 #include "nagram/menu/selection.h"
 
+#include "data/data_peer_id.h"
 #include "history/history_inner_widget.h"
 #include "history/history_widget.h"
 #include "history/view/history_view_list_widget.h"
@@ -8,26 +9,19 @@
 #include "lang/lang_keys.h"
 #include "window/window_session_controller.h"
 
+#include <utility>
+
 namespace Nagram::Menu {
 namespace {
 
-template <typename Selected>
-std::optional<std::pair<int, int>> RangeBounds(
-		const std::vector<not_null<HistoryItem*>> &views,
-		Selected &&selected) {
-	auto first = -1;
-	auto last = -1;
-	for (auto index = 0; index != int(views.size()); ++index) {
-		if (selected(views[index])) {
-			if (first < 0) {
-				first = index;
-			}
-			last = index;
-		}
-	}
-	return (first >= 0 && last > first)
-		? std::make_optional(std::make_pair(first, last))
-		: std::nullopt;
+using OrderKey = std::pair<int, MsgId>;
+
+OrderKey InnerKey(const History *migrated, not_null<HistoryItem*> item) {
+	return { (migrated && item->history() == migrated) ? 0 : 1, item->id };
+}
+
+OrderKey ListKey(FullMsgId id) {
+	return { peerIsChannel(id.peer) ? 1 : 0, id.msg };
 }
 
 } // namespace
@@ -37,6 +31,29 @@ void Selection::Select(HistoryInner *widget, HistoryItem *source) {
 		return;
 	}
 	auto selected = widget->_selected;
+	const auto selectAll = !source && selected.empty();
+	auto minKey = OrderKey();
+	auto maxKey = OrderKey();
+	if (!source && !selectAll) {
+		if (selected.size() < 2) {
+			return;
+		}
+		auto first = true;
+		for (const auto &item : selected) {
+			const auto key = InnerKey(widget->_migrated, item);
+			if (first) {
+				minKey = maxKey = key;
+				first = false;
+			} else {
+				if (key < minKey) {
+					minKey = key;
+				}
+				if (key > maxKey) {
+					maxKey = key;
+				}
+			}
+		}
+	}
 	auto views = std::vector<not_null<HistoryItem*>>();
 	for (const auto &history : { widget->_migrated, widget->_history.get() }) {
 		if (history) {
@@ -47,15 +64,19 @@ void Selection::Select(HistoryInner *widget, HistoryItem *source) {
 			}
 		}
 	}
-	const auto range = RangeBounds(views, [&](not_null<HistoryItem*> item) {
-		return selected.contains(item);
-	}).value_or(std::make_pair(0, int(views.size()) - 1));
-	for (auto index = 0; index != int(views.size()); ++index) {
-		const auto item = views[index];
-		if (!item->canBeSelected() || (source
-				? (item->from() != source->from())
-				: (index < range.first || index > range.second))) {
+	for (const auto &item : views) {
+		if (!item->canBeSelected()) {
 			continue;
+		}
+		if (source) {
+			if (item->from() != source->from()) {
+				continue;
+			}
+		} else if (!selectAll) {
+			const auto key = InnerKey(widget->_migrated, item);
+			if (key < minKey || key > maxKey) {
+				continue;
+			}
 		}
 		if (!selected.contains(item) && selected.size() >= MaxSelectedItems) {
 			widget->_controller->showToast(
@@ -77,19 +98,46 @@ void Selection::Select(HistoryView::ListWidget *widget, HistoryItem *source) {
 		return;
 	}
 	auto selected = widget->_selected;
+	const auto selectAll = !source && selected.empty();
+	auto minKey = OrderKey();
+	auto maxKey = OrderKey();
+	if (!source && !selectAll) {
+		if (selected.size() < 2) {
+			return;
+		}
+		auto first = true;
+		for (const auto &[id, _] : selected) {
+			const auto key = ListKey(id);
+			if (first) {
+				minKey = maxKey = key;
+				first = false;
+			} else {
+				if (key < minKey) {
+					minKey = key;
+				}
+				if (key > maxKey) {
+					maxKey = key;
+				}
+			}
+		}
+	}
 	auto views = std::vector<not_null<HistoryItem*>>();
 	for (const auto &view : widget->_items) {
 		views.push_back(view->data());
 	}
-	const auto range = RangeBounds(views, [&](not_null<HistoryItem*> item) {
-		return selected.contains(item->fullId());
-	}).value_or(std::make_pair(0, int(views.size()) - 1));
-	for (auto index = 0; index != int(views.size()); ++index) {
-		const auto item = views[index];
-		if (!widget->_delegate->listIsItemGoodForSelection(item) || (source
-				? (item->from() != source->from())
-				: (index < range.first || index > range.second))) {
+	for (const auto &item : views) {
+		if (!widget->_delegate->listIsItemGoodForSelection(item)) {
 			continue;
+		}
+		if (source) {
+			if (item->from() != source->from()) {
+				continue;
+			}
+		} else if (!selectAll) {
+			const auto key = ListKey(item->fullId());
+			if (key < minKey || key > maxKey) {
+				continue;
+			}
 		}
 		if (!selected.contains(item->fullId())
 			&& selected.size() >= MaxSelectedItems) {

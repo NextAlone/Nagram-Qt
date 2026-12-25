@@ -3272,6 +3272,8 @@ if (MSVC)
         # Keep delay-load protection across Qt variants with different imports.
         /IGNORE:4199
         /DELAYLOAD:icu.dll
+        /DELAYLOAD:icuuc.dll
+        /DELAYLOAD:icuin.dll
     )
     if (DESKTOP_APP_WIN7_PROBE)
         # Probe ordinary imports while keeping the optional Win8+ API sets delayed.
