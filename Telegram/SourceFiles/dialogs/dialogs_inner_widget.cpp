@@ -1250,7 +1250,11 @@ void InnerWidget::paintEvent(QPaintEvent *e) {
 			}
 		}
 
-		context.st = (forum || monoforum) ? &st::forumDialogRow : _st.get();
+		context.st = (history && !context.narrow)
+			? &Nagram::Chats::RowStyle(false, forum || monoforum)
+			: (forum || monoforum)
+			? &st::forumDialogRow
+			: _st.get();
 
 		const auto videoUserpic = validateVideoUserpic(row);
 		const auto cacheRatio = style::DevicePixelRatio();
