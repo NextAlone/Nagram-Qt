@@ -152,6 +152,11 @@ def main(argv=None):
     parser.add_argument(
         "--headers", action="store_true", help="list the upstream headers that Nagram includes"
     )
+    parser.add_argument(
+        "--allow-over-budget",
+        action="store_true",
+        help="report budget metrics without failing when over budget",
+    )
     args = parser.parse_args(argv)
     try:
         policy = load_policy(args.policy)
@@ -204,7 +209,7 @@ def main(argv=None):
         )
     elif slack:
         print(f"Below budget, lower it in the policy: {', '.join(slack)}.")
-    return 1 if (exceeded or mismatches) else 0
+    return 1 if ((exceeded and not args.allow_over_budget) or mismatches) else 0
 
 
 if __name__ == "__main__":

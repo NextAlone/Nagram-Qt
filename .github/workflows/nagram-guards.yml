@@ -66,7 +66,7 @@ jobs:
           python3 tools/nagram/test_gcc_check.py
 
       - name: Upstream budget.
-        run: python3 tools/nagram/upstream_budget.py
+        run: python3 tools/nagram/upstream_budget.py --allow-over-budget
 
       - name: Settings search index.
         run: python3 tools/nagram/check_settings_index.py

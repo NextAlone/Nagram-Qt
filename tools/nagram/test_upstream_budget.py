@@ -149,6 +149,15 @@ class UpstreamBudgetTest(unittest.TestCase):
         self.assertEqual(result, 1)
         self.assertIn("over budget: source_added_lines.", output)
 
+    def test_allow_over_budget_passes_when_exceeded_but_fails_on_submodule(self):
+        self.write_policy(source_added_lines=1)
+        self.write("Telegram/SourceFiles/core/b.cpp", "int b;\nint c;\nint d;\n")
+        result, output = self.run_main("--allow-over-budget")
+        self.assertEqual(result, 0)
+        self.assertIn("over budget: source_added_lines.", output)
+        self.move_submodule()
+        self.assertEqual(self.run_main("--allow-over-budget")[0], 1)
+
     def test_list_shows_the_changed_files(self):
         self.write_policy()
         self.write("Telegram/SourceFiles/core/b.cpp", "int b;\nint c;\n")
