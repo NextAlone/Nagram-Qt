@@ -10,7 +10,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "api/api_editing.h"
 #include "api/api_sending.h"
 #include "apiwrap.h"
-#include "base/qt/qt_key_modifiers.h"
 #include "base/call_delayed.h"
 #include "boxes/delete_messages_box.h"
 #include "boxes/premium_limits_box.h"
@@ -23,7 +22,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_changes.h"
 #include "data/data_chat_participant_status.h"
 #include "data/data_document.h"
-#include "data/data_file_origin.h"
 #include "data/data_forum.h"
 #include "data/data_forum_topic.h"
 #include "data/data_message_reactions.h"
@@ -51,7 +49,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "storage/storage_folder_archive.h"
 #include "storage/storage_media_prepare.h"
 #include "ui/chat/chat_style.h"
-#include "ui/text/text_utilities.h"
 #include "ui/toast/toast.h"
 #include "nagram/compose/options.h"
 #include "ui/widgets/buttons.h"
@@ -420,8 +417,8 @@ void ScheduledWidget::setupComposeControls() {
 	}, lifetime());
 
 	_composeControls->sendRequests(
-	) | rpl::on_next([=] {
-		send();
+	) | rpl::on_next([=](Api::SendOptions options) {
+		sendScheduled({ .skipAiRewrite = options.skipAiRewrite });
 	}, lifetime());
 
 	_composeControls->sendVoiceRequests(
@@ -475,14 +472,21 @@ void ScheduledWidget::setupComposeControls() {
 		controller()->hideLayer(anim::type::normal);
 		const auto document = data.document;
 		const auto callback = crl::guard(this, [=](Api::SendOptions options) {
-			options.fromStickerSet = data.options.fromStickerSet;
 			auto messageToSend = Api::MessageToSend(
 				prepareSendAction(options));
 			messageToSend.textWithTags = data.caption;
 			sendExistingDocument(document, std::move(messageToSend));
 		});
-		controller()->show(
-			PrepareScheduleBox(this, _show, sendMenuDetails(), callback));
+		if (data.options.scheduled) {
+			callback(data.options);
+		} else {
+			controller()->show(PrepareScheduleBox(
+				this,
+				_show,
+				sendMenuDetails(),
+				callback,
+				data.options));
+		}
 	}, lifetime());
 
 	_composeControls->photoChosen(
@@ -682,6 +686,18 @@ void ScheduledWidget::sendingFilesConfirmed(
 	if (showSendingFilesError(*bundle)) {
 		return;
 	}
+	if (!options.scheduled) {
+		const auto callback = [=](Api::SendOptions chosen) {
+			sendingFilesConfirmed(bundle, chosen);
+		};
+		controller()->show(PrepareScheduleBox(
+			this,
+			_show,
+			sendMenuDetails(),
+			callback,
+			options));
+		return;
+	}
 	const auto compress = bundle->way.sendImagesAsPhotos();
 	const auto type = compress ? SendMediaType::Photo : SendMediaType::File;
 	auto action = prepareSendAction(options);
@@ -775,6 +791,9 @@ Api::SendAction ScheduledWidget::prepareSendAction(
 
 bool ScheduledWidget::showSendMessageError(
 		const TextWithTags &textWithTags) const {
+	if (_composeControls->showEphemeralScheduleError(textWithTags.text)) {
+		return true;
+	}
 	const auto error = GetErrorForSending(
 		_history->peer,
 		{
@@ -794,7 +813,7 @@ bool ScheduledWidget::showSendMessageError(
 	return true;
 }
 
-void ScheduledWidget::send() {
+void ScheduledWidget::sendScheduled(Api::SendOptions initialOptions) {
 	const auto textWithTags = _composeControls->getTextWithAppliedMarkdown();
 	if (textWithTags.text.isEmpty() && !_composeControls->readyToForward()) {
 		return;
@@ -802,8 +821,12 @@ void ScheduledWidget::send() {
 		return;
 	}
 	const auto callback = [=](Api::SendOptions options) { send(options); };
-	controller()->show(
-		PrepareScheduleBox(this, _show, sendMenuDetails(), callback));
+	controller()->show(PrepareScheduleBox(
+		this,
+		_show,
+		sendMenuDetails(),
+		callback,
+		initialOptions));
 }
 
 void ScheduledWidget::send(Api::SendOptions options) {
@@ -867,7 +890,7 @@ void ScheduledWidget::sendVoice(
 		data.video,
 		data.videoSource,
 		prepareSendAction(options));
-	_composeControls->clearListenState();
+	_composeControls->clearListenState(data.preview);
 }
 
 void ScheduledWidget::edit(
@@ -1681,9 +1704,15 @@ Window::SectionActionResult ScheduledWidget::sendBotCommand(
 void ScheduledWidget::listSendBotCommand(
 		const QString &command,
 		const FullMsgId &context) {
+	const auto wrapped = Bot::WrapCommandInChat(
+		_history->peer,
+		command,
+		context);
 	if (Nagram::ForDevice().Get(Nagram::Compose::kBotCommandsToDraft)) {
-		_composeControls->insertTextToField(Bot::WrapCommandInChat(
-			_history->peer, command, context) + ' ');
+		_composeControls->insertTextToField(wrapped + ' ');
+		return;
+	}
+	if (_composeControls->showEphemeralScheduleError(wrapped)) {
 		return;
 	}
 	const auto callback = [=](Api::SendOptions options) {

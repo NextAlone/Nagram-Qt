@@ -11,7 +11,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "nagram/privacy/options.h"
 
 #include "base/options.h"
-#include "base/unixtime.h"
 #include "core/ui_integration.h"
 #include "data/stickers/data_custom_emoji.h"
 #include "data/data_channel.h"
@@ -35,11 +34,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "history/history_item_helpers.h"
 #include "history/history_unread_things.h"
 #include "lang/lang_keys.h"
-#include "lottie/lottie_icon.h"
 #include "main/main_session.h"
 #include "storage/localstorage.h"
 #include "support/support_helper.h"
-#include "ui/text/format_values.h"
 #include "ui/text/text_options.h"
 #include "ui/text/text_utilities.h"
 #include "ui/empty_userpic.h"
@@ -1143,8 +1140,13 @@ void PaintRow(
 		const auto ripple = ResolveQuickActionBg(quick->label);
 		const auto size = st::dialogsQuickActionRippleSize;
 		const auto x = geometry.width() - size;
-		quick->ripple->paint(p, x, 0, size, &ripple->c);
-		quick->rippleFg->paint(p, x, 0, size, &st::premiumButtonFg->c);
+		quick->ripple->paint(p, x, 0, geometry.width(), &ripple->c);
+		quick->rippleFg->paint(
+			p,
+			x,
+			0,
+			geometry.width(),
+			&st::premiumButtonFg->c);
 		if (quick->ripple->empty()) {
 			quick->ripple.reset();
 		}

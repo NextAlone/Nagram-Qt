@@ -2079,7 +2079,9 @@ void InitFieldAutocomplete(
 		if ((byTab || toDraft) && data.command.size() > 1) {
 			field->insertTag(data.command);
 		} else if (!shortcut) {
-			sendCommand(data.command);
+			if (!sendCommand(data.command)) {
+				return;
+			}
 			setText(
 				field->getTextWithTagsPart(field->textCursor().position()));
 		} else if (processShortcut) {
