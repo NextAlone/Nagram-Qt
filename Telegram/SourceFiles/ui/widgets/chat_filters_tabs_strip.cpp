@@ -56,6 +56,7 @@ struct State final {
 	rpl::lifetime rebuildLifetime;
 	rpl::lifetime titleIconsLifetime;
 	rpl::lifetime reorderLifetime;
+	std::vector<FilterId> unreadFilterIds;
 	rpl::event_stream<> titleIconResolved;
 	base::unique_qptr<Ui::PopupMenu> menu;
 
@@ -241,10 +242,14 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 	const auto reassignUnreadValue = [=] {
 		state->reorderLifetime.destroy();
 		const auto list = session->data().chatsFilters().displayList();
+		state->unreadFilterIds.clear();
+		state->unreadFilterIds.reserve(list.size());
 		auto includeMuted = Data::IncludeMutedCounterFoldersValue();
 		for (auto i = 0; i < list.size(); i++) {
+			const auto id = list[i].id();
+			state->unreadFilterIds.push_back(id);
 			rpl::combine(
-				Data::UnreadStateValue(session, list[i].id()),
+				Data::UnreadStateValue(session, id),
 				rpl::duplicate(includeMuted),
 				Nagram::ForDevice().Value(
 					Nagram::Chats::kHideFolderUnreadCounters)
@@ -274,11 +279,6 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 			}
 
 			const auto filters = &session->data().chatsFilters();
-			if (!session->user()->isPremium() && !filters->allChatsHidden()) {
-				if (filters->list()[0].id() != FilterId()) {
-					filters->moveAllToFront();
-				}
-			}
 			const auto list = filters->displayList();
 			Assert(oldPosition >= 0 && oldPosition < list.size());
 			Assert(newPosition >= 0 && newPosition < list.size());
@@ -387,11 +387,19 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 		return list[index];
 	};
 
+	slider->lockedClicked() | rpl::on_next([=] {
+		controller->show(Box(FiltersLimitBox, session, std::nullopt));
+	}, slider->lifetime());
+
 	const auto rebuild = [=] {
 		const auto list = session->data().chatsFilters().displayList();
 		if ((list.size() <= 1 && !slider->width()
 			&& !session->data().chatsFilters().allChatsHidden()) || state->ignoreRefresh) {
 			return;
+		}
+		const auto reorderAll = session->user()->isPremium();
+		if (!reorderAll) {
+			session->data().chatsFilters().moveAllToFront();
 		}
 		const auto context = Core::TextContext({ .session = session });
 		const auto paused = [=] {
@@ -452,34 +460,39 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 				paused);
 		slider->setSectionIcons(
 			Nagram::Chats::FolderTabIcons(tabs, std::move(icons)));
-		if (!sectionsChanged) {
+		const auto maxLimit = (reorderAll ? 1 : 0)
+			+ Data::PremiumLimits(session).dialogFiltersCurrent();
+		const auto premiumFrom = session->data().chatsFilters().displayLimit();
+		slider->setLockedFrom((premiumFrom >= list.size())
+			? 0
+			: premiumFrom);
+		if (state->reorder) {
+			state->reorder->clearPinnedIntervals();
+			if (!reorderAll
+				&& !session->data().chatsFilters().allChatsHidden()) {
+				state->reorder->addPinnedInterval(0, 1);
+			}
+			state->reorder->addPinnedInterval(
+				premiumFrom,
+				std::max(1, int(list.size()) - maxLimit));
+			state->reorder->addPinnedInterval(list.size(), 2);
+		}
+		const auto orderChanged = [=](
+				const std::vector<Data::ChatFilter> &list) {
+			return trackActiveFilterAndUnreadAndReorder
+				&& !ranges::equal(
+					list,
+					state->unreadFilterIds,
+					ranges::equal_to(),
+					&Data::ChatFilter::id);
+		};
+		if (!sectionsChanged && !orderChanged(list)) {
 			return;
 		}
 		state->rebuildLifetime.destroy();
 		slider->fitWidthToSections();
-		{
-			const auto reorderAll = session->user()->isPremium();
-			const auto maxLimit = (reorderAll ? 1 : 0)
-				+ Data::PremiumLimits(session).dialogFiltersCurrent();
-			const auto premiumFrom = session->data().chatsFilters().displayLimit();
-			slider->setLockedFrom((premiumFrom >= list.size())
-				? 0
-				: premiumFrom);
-			slider->lockedClicked() | rpl::on_next([=] {
-				controller->show(Box(FiltersLimitBox, session, std::nullopt));
-			}, state->rebuildLifetime);
-			if (state->reorder) {
-				state->reorder->cancel();
-				state->reorder->clearPinnedIntervals();
-				if (!reorderAll
-					&& !session->data().chatsFilters().allChatsHidden()) {
-					state->reorder->addPinnedInterval(0, 1);
-				}
-				state->reorder->addPinnedInterval(
-					premiumFrom,
-					std::max(1, int(list.size()) - maxLimit));
-				state->reorder->addPinnedInterval(list.size(), 2);
-			}
+		if (state->reorder) {
+			state->reorder->cancel();
 		}
 		if (trackActiveFilterAndUnreadAndReorder) {
 			reassignUnreadValue();
@@ -530,6 +543,11 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 						scrollToIndex(i, anim::type::normal);
 						break;
 					}
+				}
+				if (slider->reordering() && orderChanged(list)) {
+					state->lastFilterId = id;
+					slider->selectSection(-1);
+					state->reorder->cancel();
 				}
 				state->reorder->finishReordering();
 			}, state->rebuildLifetime);
@@ -584,12 +602,6 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 			state->reorder->start();
 		}
 	};
-	rpl::combine(
-		session->data().chatsFilters().changed(),
-		Data::AmPremiumValue(session) | rpl::to_empty,
-		Nagram::ForDevice().Value(Nagram::Chats::kHideAllChatsFolder)
-			| rpl::to_empty
-	) | rpl::on_next(rebuild, wrap->lifetime());
 	Nagram::Chats::FolderListItemsChanges(
 	) | rpl::on_next(rebuild, wrap->lifetime());
 	state->titleIconResolved.events(
@@ -600,7 +612,13 @@ not_null<Ui::RpWidget*> AddChatFiltersTabsStrip(
 		rebuild();
 		scrollToIndex(slider->activeSection(), anim::type::instant);
 	}, wrap->lifetime());
-	rebuild();
+	rpl::combine(
+		rpl::single(rpl::empty) | rpl::then(
+			session->data().chatsFilters().changed()),
+		Data::AmPremiumValue(session) | rpl::to_empty,
+		Nagram::ForDevice().Value(Nagram::Chats::kHideAllChatsFolder)
+			| rpl::to_empty
+	) | rpl::on_next(rebuild, wrap->lifetime());
 
 	session->data().chatsFilters().isChatlistChanged(
 	) | rpl::on_next([=](FilterId id) {

@@ -32,8 +32,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/widgets/buttons.h"
 #include "nagram/compose/buttons.h"
 #include "nagram/compose/channel.h"
-#include "ui/painter.h"
-#include "ui/ui_utility.h"
 #include "window/section_widget.h"
 #include "window/window_session_controller.h"
 
