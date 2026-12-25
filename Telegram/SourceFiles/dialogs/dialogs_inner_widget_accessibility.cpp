@@ -537,6 +537,9 @@ QString SubItemValue(
 		return {};
 	}
 	case SubItem::Stories: {
+		if (Nagram::Chats::HideStories()) {
+			return {};
+		}
 		if (peer->hasActiveStories()) {
 			if (peer->hasUnreadStories()) {
 				const auto source = peer->owner().stories().source(

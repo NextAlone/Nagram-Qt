@@ -20,6 +20,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_account.h"
 #include "main/main_session.h"
 #include "mtproto/mtproto_config.h"
+#include "nagram/chats/layout.h"
+#include "nagram/chats/options.h"
+#include "nagram/core/options.h"
 #include "storage/storage_facade.h"
 #include "ui/text/text_options.h"
 #include "ui/text/text_utilities.h"
@@ -128,6 +131,20 @@ Folder::Folder(not_null<Session*> owner, FolderId id)
 	}, _lifetime);
 
 	_chatsList.setAllAreMuted(true);
+
+	Nagram::ForDevice().Value(Nagram::Chats::kHideStories
+	) | rpl::skip(1) | rpl::on_next([=] {
+		if (!_storiesCount) {
+			return;
+		}
+		if (storiesCount() > 0) {
+			updateChatListSortPosition();
+		} else {
+			updateChatListExistence();
+		}
+		++_chatListViewVersion;
+		updateChatListEntryPostponed();
+	}, _lifetime);
 
 	_chatsList.unreadStateChanges(
 	) | rpl::filter([=] {
@@ -326,10 +343,10 @@ void Folder::updateStoriesCount(int count, int unread) {
 		return;
 	}
 	const auto limit = (1 << 16) - 1;
-	const auto was = (_storiesCount > 0);
+	const auto was = (storiesCount() > 0);
 	_storiesCount = std::min(count, limit);
 	_storiesUnreadCount = std::min(unread, limit);
-	const auto now = (_storiesCount > 0);
+	const auto now = (storiesCount() > 0);
 	if (was == now) {
 		updateChatListEntryPostponed();
 	} else if (now) {
@@ -341,11 +358,11 @@ void Folder::updateStoriesCount(int count, int unread) {
 }
 
 int Folder::storiesCount() const {
-	return _storiesCount;
+	return Nagram::Chats::HideStories() ? 0 : _storiesCount;
 }
 
 int Folder::storiesUnreadCount() const {
-	return _storiesUnreadCount;
+	return Nagram::Chats::HideStories() ? 0 : _storiesUnreadCount;
 }
 
 TimeId Folder::adjustedChatListTimeId() const {
@@ -380,7 +397,7 @@ int Folder::fixedOnTopIndex() const {
 }
 
 bool Folder::shouldBeInChatList() const {
-	return !_chatsList.empty() || (_storiesCount > 0);
+	return !_chatsList.empty() || (storiesCount() > 0);
 }
 
 Dialogs::UnreadState Folder::chatListUnreadState() const {

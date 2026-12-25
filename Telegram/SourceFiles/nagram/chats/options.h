@@ -24,7 +24,7 @@ inline constexpr auto kSecondsInChatList = Option<bool>{
 	Category::Chats, "lng_nagram_seconds_in_chat_list", kRefreshDialogList };
 inline constexpr auto kHideStories = Option<bool>{
 	"nagram.hideStories", Scope::Device, false,
-	Category::Chats, "lng_nagram_hide_stories" };
+	Category::Chats, "lng_nagram_hide_stories", kRefreshDialogList };
 inline constexpr auto kHideAllChatsFolder = Option<bool>{
 	"nagram.hideAllChatsFolder", Scope::Device, false,
 	Category::Chats, "lng_nagram_hide_all_chats_folder" };

@@ -28,6 +28,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/info_controller.h"
 #include "info/info_memento.h"
 #include "lang/lang_keys.h"
+#include "nagram/chats/options.h"
+#include "nagram/core/options.h"
 #include "main/main_app_config.h"
 #include "main/main_session.h"
 #include "media/stories/media_stories_post.h"
@@ -202,15 +204,18 @@ rpl::producer<Content> LastForPeer(not_null<PeerData*> peer) {
 	const auto stories = &peer->owner().stories();
 	const auto peerId = peer->id;
 
-	return rpl::single(
-		peerId
-	) | rpl::then(
-		stories->sourceChanged() | rpl::filter(_1 == peerId)
-	) | rpl::map([=] {
+	return rpl::combine(
+		rpl::single(
+			peerId
+		) | rpl::then(
+			stories->sourceChanged() | rpl::filter(_1 == peerId)
+		),
+		Nagram::ForDevice().Value(Nagram::Chats::kHideStories)
+	) | rpl::map([=](PeerId, bool hidden) {
 		auto ids = std::vector<StoryId>();
 		auto readTill = StoryId();
 		auto total = 0;
-		if (const auto source = stories->source(peerId)) {
+		if (const auto source = hidden ? nullptr : stories->source(peerId)) {
 			readTill = source->readTill;
 			total = int(source->ids.size());
 			ids = ranges::views::all(source->ids)

@@ -14,6 +14,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/stories/info_stories_common.h"
 #include "info/info_controller.h"
 #include "lang/lang_keys.h"
+#include "nagram/chats/options.h"
+#include "nagram/core/options.h"
 #include "ui/rp_widget.h"
 #include "ui/ui_utility.h"
 
@@ -158,7 +160,12 @@ MediaTabDescriptor MakeStoriesTabDescriptor(not_null<PeerData*> peer) {
 		.title = (peer->isChannel()
 			? tr::lng_media_type_posts(tr::marked)
 			: tr::lng_media_type_stories(tr::marked)),
-		.shown = StoriesCountValue(peer) | rpl::map(_1 > 0),
+		.shown = rpl::combine(
+			StoriesCountValue(peer),
+			Nagram::ForDevice().Value(Nagram::Chats::kHideStories)
+		) | rpl::map([](int count, bool hidden) {
+			return count > 0 && !hidden;
+		}),
 		.factory = [](MediaTabContext context) {
 			return std::make_unique<StoriesTabAdapter>(std::move(context));
 		},

@@ -19,6 +19,7 @@ struct StoryAlbum;
 } // namespace Data
 
 namespace Ui {
+class BoxContentDivider;
 class SubTabs;
 class PopupMenu;
 class VerticalLayout;
@@ -112,6 +113,7 @@ private:
 	void refreshHeight();
 	void refreshEmpty();
 	void preloadArchiveCount();
+	[[nodiscard]] bool hideMyProfileStories() const;
 
 	void setupTop();
 	void setupList();
@@ -145,6 +147,7 @@ private:
 	std::vector<Data::StoryAlbum> _albums;
 	rpl::variable<int> _albumId;
 	rpl::event_stream<int> _albumIdChanges;
+	Ui::SlideWrap<Ui::BoxContentDivider> *_albumsSlideWrap = nullptr;
 	Ui::RpWidget *_albumsWrap = nullptr;
 	std::unique_ptr<Ui::SubTabs> _albumsTabs;
 	rpl::variable<Data::StoryAlbumUpdate> _albumChanges;

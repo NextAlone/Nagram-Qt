@@ -6,6 +6,9 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_top_bar.h"
+#include "nagram/chats/layout.h"
+#include "nagram/chats/options.h"
+#include "nagram/core/options.h"
 #include "nagram/privacy/options.h"
 
 #include "api/api_news_feed.h"
@@ -567,9 +570,11 @@ TopBar::TopBar(
 	setupSwipeBack(controller);
 	auto chooseProfilePhoto = setupUserpicButton(controller);
 	if (_hasActions && _source == Source::Stories) {
-		setupMyProfileActions(
-			controller,
-			std::move(chooseProfilePhoto));
+		Nagram::ForDevice().Value(
+			Nagram::Chats::kHideStories
+		) | rpl::on_next([=](bool) {
+			setupMyProfileActions(controller, chooseProfilePhoto);
+		}, lifetime());
 	} else if (_hasActions) {
 		rpl::merge(
 			_peer->session().changes().peerFlagsValue(
@@ -582,7 +587,9 @@ TopBar::TopBar(
 				| rpl::filter([=] { return _peer->isBroadcast(); })
 				| rpl::to_empty,
 			Nagram::ForDevice().Value(
-				Nagram::Privacy::kHideProfileGifts) | rpl::to_empty
+				Nagram::Privacy::kHideProfileGifts) | rpl::to_empty,
+			Nagram::ForDevice().Value(
+				Nagram::Chats::kHideStories) | rpl::skip(1) | rpl::to_empty
 		) | rpl::on_next([=] {
 			setupActions(controller);
 		}, lifetime());
@@ -1102,6 +1109,7 @@ void TopBar::setupActions(not_null<Window::SessionController*> controller) {
 			&& channel
 			&& channel->amIn()
 			&& !channel->isMonoforum()
+			&& !Nagram::Chats::HideStories()
 			&& ::Media::Stories::CanPostStory(peer);
 	};
 
@@ -1617,13 +1625,13 @@ Fn<void()> TopBar::setupUserpicButton(
 		});
 	};
 
-	rpl::single(
-		rpl::empty_value()
-	) | rpl::then(
+	rpl::merge(
+		rpl::single(rpl::empty_value()),
 		_peer->session().changes().peerFlagsValue(
 			_peer,
 			Data::PeerUpdate::Flag::Photo
-				| Data::PeerUpdate::Flag::FullInfo) | rpl::to_empty
+				| Data::PeerUpdate::Flag::FullInfo) | rpl::to_empty,
+		_hasStoriesChanged.events() | rpl::to_empty
 	) | rpl::on_next(invalidate, lifetime());
 
 	if (const auto broadcast = _peer->monoforumBroadcast()) {
@@ -3961,7 +3969,9 @@ void TopBar::setupStoryOutline(const QRect &geometry) {
 			_peer->owner().stories().sourceChanged(
 			) | rpl::filter([=](PeerId peerId) {
 				return peerId == _peer->id;
-			}) | rpl::to_empty)
+			}) | rpl::to_empty,
+			Nagram::ForDevice().Value(
+				Nagram::Chats::kHideStories) | rpl::skip(1) | rpl::to_empty)
 	) | rpl::on_next([=](
 			std::optional<QColor> edgeColor,
 			rpl::empty_value) {
@@ -3990,17 +4000,23 @@ void TopBar::updateStoryOutline(std::optional<QColor> edgeColor) {
 		return;
 	}
 
+	const auto hideStories = Nagram::Chats::HideStories();
 	const auto hasActiveStories = (_source == Source::Preview)
 		? true
-		: (user ? user->hasActiveStories() : channel->hasActiveStories());
+		: (!hideStories
+			&& (user ? user->hasActiveStories() : channel->hasActiveStories()));
 	const auto hasLiveStories = (_source == Source::Preview)
 		? false
-		: (user ? user->hasActiveVideoStream() : false);
+		: (!hideStories && (user ? user->hasActiveVideoStream() : false));
 
 	if (_hasStories != hasActiveStories
 		|| _hasLiveStories != hasLiveStories) {
+		const auto storiesChanged = (_hasStories != hasActiveStories);
 		_hasStories = hasActiveStories;
 		_hasLiveStories = hasLiveStories;
+		if (storiesChanged) {
+			_hasStoriesChanged.fire({});
+		}
 		update();
 	}
 

@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/profile/info_profile_top_bar_action_button.h"
 #include "lang/lang_keys.h"
 #include "media/stories/media_stories_post.h"
+#include "nagram/chats/layout.h"
 #include "settings/sections/settings_information.h"
 #include "ui/widgets/horizontal_fit_container.h"
 #include "window/window_session_controller.h"
@@ -46,7 +47,7 @@ void TopBar::setupMyProfileActions(
 	)->setClickedCallback(std::move(choosePhoto));
 
 	const auto peer = _peer;
-	if (::Media::Stories::CanPostStory(peer)) {
+	if (!Nagram::Chats::HideStories() && ::Media::Stories::CanPostStory(peer)) {
 		const auto story = add(
 			tr::lng_story_add_button(),
 			st::infoProfileTopBarActionStory);

@@ -943,6 +943,7 @@ void Widget::chosenRow(const ChosenRow &row) {
 	} else if (history
 		&& row.userpicClick
 		&& (row.message.fullId.msg == ShowAtUnreadMsgId)
+		&& !Nagram::Chats::HideStories()
 		&& history->peer->hasActiveStories()
 		&& !history->peer->isSelf()) {
 		controller()->openPeerStories(history->peer->id);
@@ -1032,7 +1033,7 @@ void Widget::chosenRow(const ChosenRow &row) {
 			hideChildList();
 		}
 	} else if (const auto folder = row.key.folder()) {
-		if (row.userpicClick) {
+		if (row.userpicClick && !Nagram::Chats::HideStories()) {
 			const auto list = Data::StorySourcesList::Hidden;
 			const auto &sources = session().data().stories().sources(list);
 			if (!sources.empty()) {
@@ -1612,7 +1613,10 @@ void Widget::setupStories() {
 				rpl::combine(
 					Core::App().settings().storiesClickTooltipHiddenValue(),
 					shownValue(),
-					!rpl::mappers::_1 && rpl::mappers::_2),
+					Nagram::ForDevice().Value(Nagram::Chats::kHideStories)
+				) | rpl::map([](bool hidden, bool shown, bool hideStories) {
+					return !hidden && shown && !hideStories;
+				}),
 				hideTooltip);
 		});
 	}
@@ -3822,7 +3826,8 @@ void Widget::dragEnterEvent(QDragEnterEvent *e) {
 		e->setDropAction(Qt::CopyAction);
 		e->accept();
 		updateDragInScroll(_scroll->geometry().contains(e->pos()));
-	} else if (Media::Stories::CanDropStoryMedia(session().user(), data)
+	} else if ((!Nagram::Chats::HideStories()
+			&& Media::Stories::CanDropStoryMedia(session().user(), data))
 		|| ComputeMimeDataState(data) != MimeDataState::None) {
 		e->setDropAction(Qt::CopyAction);
 		e->accept();
@@ -3868,7 +3873,7 @@ void Widget::dragMoveEvent(QDragMoveEvent *e) {
 }
 
 bool Widget::updateStoriesDrag(not_null<QDragMoveEvent*> e) {
-	if (!_stories || _stories->isHidden()) {
+	if (!_stories || _stories->isHidden() || Nagram::Chats::HideStories()) {
 		return false;
 	}
 	const auto peer = session().data().peer(session().userPeerId());
@@ -3889,7 +3894,8 @@ bool Widget::updateStoriesDrag(not_null<QDragMoveEvent*> e) {
 }
 
 bool Widget::addStoryDragAccepted(not_null<QDropEvent*> e) const {
-	return _addStory->toggled()
+	return !Nagram::Chats::HideStories()
+		&& _addStory->toggled()
 		&& !_addStory->isHidden()
 		&& _addStory->geometry().translated(
 			_searchControls->pos()).contains(e->pos())
@@ -4630,6 +4636,7 @@ void Widget::updateTopBarActionsVisibility(anim::type animated) {
 				< -st::dialogsFilterSkip);
 	const auto storyHiddenInstant = hiddenInstant
 		|| !_stories
+		|| Nagram::Chats::HideStories()
 		|| hasStories
 		|| !session().data().stories().sourcesKnown(
 			Data::StorySourcesList::NotHidden)

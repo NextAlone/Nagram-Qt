@@ -8,7 +8,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/peer_list_controllers.h"
 
 #include "api/api_chat_participants.h"
+#include "nagram/chats/layout.h"
+#include "nagram/chats/options.h"
 #include "nagram/chats/recent_chats.h"
+#include "nagram/core/options.h"
 #include "api/api_premium.h" // MessageMoneyRestriction.
 #include "apiwrap.h"
 #include "base/random.h"
@@ -621,6 +624,10 @@ void PeerListStories::process(not_null<PeerListRow*> row) {
 	if (!user) {
 		return;
 	}
+	if (Nagram::Chats::HideStories()) {
+		applyForRow(row, {}, true);
+		return;
+	}
 	const auto stories = &_session->data().stories();
 	const auto source = stories->source(user->id);
 	const auto count = source
@@ -640,6 +647,9 @@ void PeerListStories::process(not_null<PeerListRow*> row) {
 }
 
 bool PeerListStories::handleClick(not_null<PeerData*> peer) {
+	if (Nagram::Chats::HideStories()) {
+		return false;
+	}
 	const auto point = _delegate->peerListLastRowMousePosition();
 	const auto &st = _controller->computeListSt().item;
 	if (point && point->x() < st.photoPosition.x() + st.photoSize) {
@@ -675,6 +685,10 @@ void PeerListStories::prepare(not_null<PeerListDelegate*> delegate) {
 
 	const auto stories = &_session->data().stories();
 	stories->sourceChanged() | rpl::on_next([=](PeerId id) {
+		if (Nagram::Chats::HideStories()) {
+			updateFor(id.value, {});
+			return;
+		}
 		const auto source = stories->source(id);
 		const auto info = source
 			? source->info()
@@ -684,6 +698,16 @@ void PeerListStories::prepare(not_null<PeerListDelegate*> delegate) {
 			int(info.unreadCount),
 			bool(info.hasVideoStream),
 		});
+	}, _lifetime);
+
+	Nagram::ForDevice().Value(Nagram::Chats::kHideStories
+	) | rpl::skip(1) | rpl::on_next([=] {
+		const auto count = _delegate->peerListFullRowsCount();
+		for (auto i = 0; i != count; ++i) {
+			const auto row = _delegate->peerListRowAt(i);
+			process(row);
+			_delegate->peerListUpdateRow(row);
+		}
 	}, _lifetime);
 }
 

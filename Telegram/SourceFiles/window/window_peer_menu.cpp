@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "nagram/filters/menu.h"
 #include "nagram/services/auto_translate.h"
 #include "nagram/services/send_translation.h"
+#include "nagram/chats/layout.h"
 #include "nagram/chats/recent_chats.h"
 #include "nagram/chats/local_pins.h"
 
@@ -690,6 +691,7 @@ void Filler::addPostStory() {
 	if (!_peer
 		|| _topic
 		|| _sublist
+		|| Nagram::Chats::HideStories()
 		|| !Media::Stories::CanPostStory(_peer)) {
 		return;
 	}
@@ -701,7 +703,11 @@ void Filler::addPostStory() {
 }
 
 void Filler::addStoryDrafts() {
-	if (!_peer || _topic || _sublist || !_peer->isSelf()) {
+	if (!_peer
+		|| _topic
+		|| _sublist
+		|| !_peer->isSelf()
+		|| Nagram::Chats::HideStories()) {
 		return;
 	}
 	const auto controller = _controller;
@@ -712,7 +718,7 @@ void Filler::addStoryDrafts() {
 
 void Filler::addStoryArchive() {
 	const auto channel = _peer ? _peer->asChannel() : nullptr;
-	if (!channel || !channel->canEditStories()) {
+	if (!channel || !channel->canEditStories() || Nagram::Chats::HideStories()) {
 		return;
 	}
 	const auto controller = _controller;

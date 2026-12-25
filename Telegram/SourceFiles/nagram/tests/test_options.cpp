@@ -255,8 +255,8 @@ void TestOptions() {
 			&& Chats::ListDateSerial(5, true) != 5,
 			"chat list date cache key follows the option");
 	}
-	Require(!chats.HasFlag(Chats::kHideStories.key,
-		Flag::RefreshDialogList), "stories use widget refresh");
+	Require(chats.HasFlag(Chats::kHideStories.key,
+		Flag::RefreshDialogList), "stories refresh dialog list");
 	auto interface = Registry();
 	Interface::RegisterOptions(interface);
 	Require(interface.All().size() == 21, "interface option count");
