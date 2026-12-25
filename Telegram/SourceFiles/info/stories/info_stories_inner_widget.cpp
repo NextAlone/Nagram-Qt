@@ -32,6 +32,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "media/stories/media_stories_post.h"
 #include "mtproto/sender.h"
+#include "nagram/chats/layout.h"
+#include "nagram/chats/options.h"
+#include "nagram/core/options.h"
 #include "settings/settings_common.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/controls/sub_tabs.h"
@@ -39,6 +42,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/menu/menu_add_action_callback.h"
 #include "ui/widgets/menu/menu_add_action_callback_factory.h"
+#include "ui/widgets/box_content_divider.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/labels.h"
 #include "ui/widgets/popup_menu.h"
@@ -234,6 +238,43 @@ InnerWidget::InnerWidget(
 		_controller->replaceKey(Key(Tag(_peer, albumId, _addingToAlbumId)));
 		reload();
 	}, lifetime());
+
+	Nagram::ForDevice().Value(Nagram::Chats::kHideStories
+	) | rpl::skip(1) | rpl::on_next([=](bool) {
+		if (!_myProfile || !_peer->isSelf()) {
+			return;
+		}
+		const auto hidden = hideMyProfileStories();
+		if (_albumsSlideWrap) {
+			_albumsSlideWrap->toggle(!hidden, anim::type::instant);
+		}
+		if (_albumsWrap) {
+			refreshAlbumsTabs();
+		}
+		if (_list) {
+			_list->setVisible(!hidden);
+		}
+		if (const auto raw = _empty.release()) {
+			raw->hide();
+			raw->deleteLater();
+		}
+		if (hidden) {
+			_emptyLoading = false;
+			_albumEmpty = true;
+		} else {
+			const auto padding = st::infoMediaMargin;
+			if (_list && _list->height() <= padding.bottom() + padding.top()) {
+				refreshEmpty();
+			} else {
+				_albumEmpty = false;
+			}
+		}
+		resizeToWidth(width());
+	}, lifetime());
+}
+
+bool InnerWidget::hideMyProfileStories() const {
+	return _myProfile && _peer->isSelf() && Nagram::Chats::HideStories();
 }
 
 void InnerWidget::preloadArchiveCount() {
@@ -257,7 +298,12 @@ void InnerWidget::preloadArchiveCount() {
 }
 
 void InnerWidget::setupAlbums() {
-	_albumsWrap = _top->add(object_ptr<Ui::BoxContentDivider>(_top));
+	_albumsSlideWrap = _top->add(
+		object_ptr<Ui::SlideWrap<Ui::BoxContentDivider>>(
+			_top,
+			object_ptr<Ui::BoxContentDivider>(_top)));
+	_albumsWrap = _albumsSlideWrap->entity();
+	_albumsSlideWrap->toggle(!hideMyProfileStories(), anim::type::instant);
 
 	_peer->owner().stories().albumsListValue(
 		_peer->id
@@ -298,6 +344,7 @@ void InnerWidget::setupTop() {
 void InnerWidget::startTop() {
 	_albumsTabs = nullptr;
 	_albumsWrap = nullptr;
+	_albumsSlideWrap = nullptr;
 	_top.create(this);
 	_top->show();
 	_topHeight = _top->heightValue();
@@ -343,7 +390,7 @@ void InnerWidget::createButtons() {
 object_ptr<Ui::SlideWrap<>> InnerWidget::makePostButton() {
 	Expects(_top != nullptr);
 
-	if (!::Media::Stories::CanPostStory(_peer)) {
+	if (Nagram::Chats::HideStories() || !::Media::Stories::CanPostStory(_peer)) {
 		return nullptr;
 	}
 	auto wrap = object_ptr<Ui::SlideWrap<Ui::SettingsButton>>(
@@ -398,7 +445,12 @@ object_ptr<Ui::SlideWrap<>> InnerWidget::makeArchiveButton() {
 	const auto archiveWrap = wrap.data();
 	archiveWrap->setDuration(
 		st::infoSlideDuration
-	)->toggleOn(rpl::duplicate(count) | rpl::map(rpl::mappers::_1 > 0));
+	)->toggleOn(rpl::combine(
+		rpl::duplicate(count),
+		Nagram::ForDevice().Value(Nagram::Chats::kHideStories)
+	) | rpl::map([](int count, bool hidden) {
+		return count > 0 && !hidden;
+	}));
 
 	const auto archive = archiveWrap->entity();
 	archive->addClickHandler([=] {
@@ -625,7 +677,9 @@ void InnerWidget::visibleTopBottomUpdated(
 		int visibleTop,
 		int visibleBottom) {
 	_visibleRange = { visibleTop, visibleBottom };
-	setChildVisibleTopBottom(_list, visibleTop, visibleBottom);
+	if (_list && !_list->isHidden()) {
+		setChildVisibleTopBottom(_list, visibleTop, visibleBottom);
+	}
 }
 
 bool InnerWidget::showInternal(not_null<Memento*> memento) {
@@ -679,7 +733,7 @@ void InnerWidget::setupList() {
 	_selectedLists.fire(raw->selectedListValue());
 	_listTops.fire(raw->topValue());
 
-	raw->show();
+	raw->setVisible(!hideMyProfileStories());
 
 	Ui::PostponeCall(crl::guard(this, [=] {
 		visibleTopBottomUpdated(_visibleRange.top, _visibleRange.bottom);
@@ -707,7 +761,9 @@ void InnerWidget::setupEmpty() {
 			raw->deleteLater();
 		}
 		_emptyLoading = false;
-		if (listHeight <= padding.bottom() + padding.top()) {
+		if (hideMyProfileStories()) {
+			_albumEmpty = true;
+		} else if (listHeight <= padding.bottom() + padding.top()) {
 			refreshEmpty();
 		} else {
 			_albumEmpty = false;
@@ -717,6 +773,11 @@ void InnerWidget::setupEmpty() {
 }
 
 void InnerWidget::refreshEmpty() {
+	if (hideMyProfileStories()) {
+		_emptyLoading = false;
+		_albumEmpty = true;
+		return;
+	}
 	const auto albumId = _albumId.current();
 	const auto stories = &_controller->session().data().stories();
 	const auto knownEmpty = stories->albumIdsCountKnown(_peer->id, albumId);
@@ -776,6 +837,13 @@ void InnerWidget::refreshEmpty() {
 void InnerWidget::refreshAlbumsTabs() {
 	Expects(!_addingToAlbumId);
 	Expects(_albumsWrap != nullptr);
+
+	if (hideMyProfileStories()) {
+		if (base::take(_albumsTabs)) {
+			resizeToWidth(width());
+		}
+		return;
+	}
 
 	const auto has = _peer->canEditStories()
 		&& _peer->owner().stories().albumIdsCount(
@@ -1091,7 +1159,7 @@ int InnerWidget::recountHeight() {
 		top += _top->heightNoMargins() - st::lineWidth;
 	}
 	auto listHeight = 0;
-	if (_list) {
+	if (_list && !_list->isHidden()) {
 		_list->moveToLeft(0, top);
 		listHeight = _list->heightNoMargins();
 		top += listHeight;

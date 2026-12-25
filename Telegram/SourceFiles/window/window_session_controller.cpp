@@ -6,7 +6,9 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_session_controller.h"
+#include "nagram/chats/options.h"
 #include "nagram/chats/startup_folder.h"
+#include "nagram/core/options.h"
 #include "nagram/interface/settings_pane.h"
 #include "nagram/chats/sort.h"
 #include "nagram/chats/recent_chats.h"
@@ -1885,7 +1887,11 @@ SessionController::SessionController(
 		show(Box<EditPeerInfoBox>(this, base::take(_showEditPeer)));
 	}, lifetime());
 
-	session->data().chatsListChanges(
+	rpl::merge(
+		session->data().chatsListChanges(),
+		Nagram::ForDevice().Value(Nagram::Chats::kHideStories)
+			| rpl::skip(1)
+			| rpl::map([=] { return _openedFolder.current(); })
 	) | rpl::filter([=](Data::Folder *folder) {
 		return (folder != nullptr)
 			&& (folder == _openedFolder.current())

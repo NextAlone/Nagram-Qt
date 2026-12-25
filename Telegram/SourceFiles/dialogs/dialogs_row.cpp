@@ -741,10 +741,11 @@ void Row::paintUserpic(
 	const auto cornerBadgeShown = !_cornerBadgeUserpic
 		? _cornerBadgeShown
 		: !_cornerBadgeUserpic->layersManager.isDisplayedNone();
-	const auto storiesPeer = peer
+	const auto hideStories = Nagram::Chats::HideStories();
+	const auto storiesPeer = (!hideStories && peer)
 		? ((peer->isUser() || peer->isChannel()) ? peer : nullptr)
 		: nullptr;
-	const auto storiesFolder = peer ? nullptr : _id.folder();
+	const auto storiesFolder = (!hideStories && !peer) ? _id.folder() : nullptr;
 	const auto storiesHas = storiesPeer
 		? storiesPeer->hasActiveStories()
 		: storiesFolder

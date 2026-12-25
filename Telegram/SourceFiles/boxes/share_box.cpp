@@ -67,6 +67,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "ui/painter.h"
 #include "ui/rect.h"
 #include "ui/ui_utility.h"
+#include "nagram/chats/layout.h"
 #include "nagram/compose/options.h"
 #include "nagram/chats/recent_chats.h"
 #include "window/window_session_controller.h"
@@ -2467,7 +2468,9 @@ void FastShareMessage(
 		},
 		.moneyRestrictionError = ShareMessageMoneyRestrictionError(),
 	};
-	if (controller && Media::Stories::CanRepostMessageToStory(item)) {
+	if (controller
+		&& !Nagram::Chats::HideStories()
+		&& Media::Stories::CanRepostMessageToStory(item)) {
 		const auto repostId = item->fullId();
 		descriptor.repostStoryCallback = [=] {
 			if (const auto item = owner->message(repostId)) {

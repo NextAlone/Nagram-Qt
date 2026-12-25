@@ -14,6 +14,9 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/info_memento.h"
 #include "lang/lang_keys.h"
 #include "media/stories/media_stories_post.h"
+#include "nagram/chats/layout.h"
+#include "nagram/chats/options.h"
+#include "nagram/core/options.h"
 #include "ui/text/text_utilities.h"
 #include "ui/widgets/buttons.h"
 #include "ui/widgets/scroll_area.h"
@@ -147,7 +150,8 @@ Widget::Widget(
 
 	rpl::combine(
 		_albumId.value(),
-		_emptyAlbumShown.value()
+		_emptyAlbumShown.value(),
+		Nagram::ForDevice().Value(Nagram::Chats::kHideStories)
 	) | rpl::on_next([=] {
 		refreshBottom();
 	}, _inner->lifetime());
@@ -230,7 +234,8 @@ void Widget::restoreState(not_null<Memento*> memento) {
 void Widget::refreshBottom() {
 	const auto albumId = _albumId.current();
 	const auto peer = controller()->storiesPeer();
-	const auto withButton = (albumId != Data::kStoriesAlbumIdArchive)
+	const auto withButton = !Nagram::Chats::HideStories()
+		&& (albumId != Data::kStoriesAlbumIdArchive)
 		&& !_emptyAlbumShown.current()
 		&& ((albumId == Data::kStoriesAlbumIdSaved)
 			? (_inner->myProfile()

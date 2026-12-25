@@ -410,6 +410,7 @@ private:
 	std::vector<Ui::OutlineSegment> _storySegments;
 	bool _hasStories = false;
 	bool _hasLiveStories = false;
+	rpl::event_stream<> _hasStoriesChanged;
 	Api::Boosts *_boostsApi = nullptr;
 	std::optional<Data::BoostStatus> _boostsStatus;
 	rpl::variable<bool> _storyBoostsLoading = false;

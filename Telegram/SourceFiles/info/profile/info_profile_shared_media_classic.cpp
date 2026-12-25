@@ -6,6 +6,8 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "info/profile/info_profile_shared_media_classic.h"
+#include "nagram/chats/options.h"
+#include "nagram/core/options.h"
 #include "nagram/privacy/options.h"
 
 #include "core/ui_integration.h"
@@ -88,14 +90,19 @@ namespace {
 		not_null<Window::SessionNavigation*> navigation,
 		not_null<PeerData*> peer,
 		Ui::MultiSlideTracker &tracker) {
-	auto count = rpl::single(0) | rpl::then(Data::AlbumStoriesIds(
-		peer,
-		0, // = Data::kStoriesAlbumIdSaved
-		ServerMaxStoryId - 1,
-		0
-	) | rpl::map([](const Data::StoriesIdsSlice &slice) {
-		return slice.fullCount().value_or(0);
-	}));
+	auto count = rpl::combine(
+		rpl::single(0) | rpl::then(Data::AlbumStoriesIds(
+			peer,
+			0, // = Data::kStoriesAlbumIdSaved
+			ServerMaxStoryId - 1,
+			0
+		) | rpl::map([](const Data::StoriesIdsSlice &slice) {
+			return slice.fullCount().value_or(0);
+		})),
+		Nagram::ForDevice().Value(Nagram::Chats::kHideStories)
+	) | rpl::map([](int count, bool hidden) {
+		return hidden ? 0 : count;
+	});
 	const auto phrase = peer->isChannel() ? (+[](int count) {
 		return tr::lng_profile_posts(tr::now, lt_count, count);
 	}) : (+[](int count) {

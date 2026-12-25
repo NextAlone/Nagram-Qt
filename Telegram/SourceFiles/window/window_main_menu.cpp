@@ -6,7 +6,9 @@ For license and copyright information please follow this link:
 https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #include "window/window_main_menu.h"
+#include "nagram/chats/options.h"
 #include "nagram/chats/recent_chats.h"
+#include "nagram/core/options.h"
 #include "nagram/media/extras.h"
 #include "nagram/interface/main_menu.h"
 #include "nagram/interface/appearance.h"
@@ -591,7 +593,10 @@ void MainMenu::setupArchive() {
 		}) | rpl::to_empty,
 		controller->session().data().stories().sourcesChanged(
 			Data::StorySourcesList::Hidden
-		)
+		),
+		Nagram::ForDevice().Value(Nagram::Chats::kHideStories)
+			| rpl::skip(1)
+			| rpl::to_empty
 	) | rpl::on_next([=] {
 		const auto isArchiveVisible = checkArchive();
 		wrap->toggle(isArchiveVisible, anim::type::normal);
