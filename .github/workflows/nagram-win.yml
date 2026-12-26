@@ -298,7 +298,7 @@ jobs:
       # Before the caches are saved, so they hold only what the build needs.
       - name: Free up some disk space.
         shell: bash
-        run: bash "$TBUILD/$REPO_NAME/Telegram/build/prune_libraries.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path './tinyasr/*' -o -path './tinylid/*' ')' ! -path '*/target/*' ! -path '*/.git/*' ')'
+        run: bash "$TBUILD/$REPO_NAME/Telegram/build/libraries_prune.sh" "$LibrariesPath" tdesktop_rust/out -name '*.lib' -o -name '*.a' -o -name '*.exe' -o -name '*.h' -o -name '*.hpp' -o -name '*.inc' -o -name '*.cmake' -o -name '*.pc' -o -path '*/include/*' -o -path '*/objects-*' -o -path '*/cache_keys/*' -o -path '*/patches/*' -o -path '*/nv-codec-headers/*' -o -path '*/src/wallet_engine/*' -o '(' '(' -path './tinyasr/*' -o -path './tinylid/*' ')' ! -path '*/target/*' ! -path '*/.git/*' ')'
 
       # The combined cache steps save only when the whole job succeeds, which
       # would lose hours of libraries to a later failure.
