@@ -12,6 +12,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_photo_media.h"
 #include "history/history_item.h"
 
+#ifdef Q_OS_WIN
+#include "nagram/media/photo_drag_win.h"
+#endif // Q_OS_WIN
+
 #include <QtCore/QMimeData>
 
 namespace HistoryView {
@@ -56,6 +60,9 @@ void FillDragMimeWithPhoto(not_null<QMimeData*> mime, PhotoDragData &&data) {
 	if (data.image.isNull()) {
 		return;
 	}
+#ifdef Q_OS_WIN
+	Nagram::Media::AddPhotoDragFile(*mime, data.image, data.bytes);
+#endif // Q_OS_WIN
 	mime->setImageData(std::move(data.image));
 	if (!data.bytes.isEmpty()) {
 		mime->setData(u"image/jpeg"_q, std::move(data.bytes));
