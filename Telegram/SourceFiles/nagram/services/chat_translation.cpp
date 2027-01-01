@@ -28,7 +28,10 @@ void Notify(const QString &key, const QString &text) {
 
 class ChatTranslateProvider final : public Ui::TranslateProvider {
 public:
-	ChatTranslateProvider(not_null<Main::Session*> session, History *history);
+	ChatTranslateProvider(
+		not_null<Main::Session*> session,
+		History *history,
+		Fn<QString()> ref = nullptr);
 
 	bool supportsMessageId() const override;
 	void request(
@@ -70,9 +73,10 @@ private:
 
 ChatTranslateProvider::ChatTranslateProvider(
 	not_null<Main::Session*> session,
-	History *history)
+	History *history,
+	Fn<QString()> ref)
 : _followChatOption(history != nullptr)
-, _upstream(Ui::CreateTranslateProvider(session))
+, _upstream(Ui::CreateTranslateProvider(session, std::move(ref)))
 , _retry([=] {
 	if (const auto callback = base::take(_retryCallback)) {
 		callback();
@@ -270,8 +274,12 @@ void ChatTranslateProvider::cancel() {
 } // namespace
 
 std::unique_ptr<Ui::TranslateProvider> CreateChatTranslateProvider(
-		not_null<History*> history) {
-	return std::make_unique<ChatTranslateProvider>(&history->session(), history);
+		not_null<History*> history,
+		Fn<QString()> ref) {
+	return std::make_unique<ChatTranslateProvider>(
+		&history->session(),
+		history,
+		std::move(ref));
 }
 
 std::unique_ptr<Ui::TranslateProvider> CreatePageTranslateProvider(

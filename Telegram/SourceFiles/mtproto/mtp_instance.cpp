@@ -416,7 +416,11 @@ void Instance::Private::resolveProxyDomain(const QString &host) {
 				const QString &host,
 				const QStringList &ips,
 				crl::time expireAt) {
-			applyDomainIps(host, Nagram::Network::OrderIps(ips), expireAt);
+			const auto ordered = Nagram::Network::OrderIps(ips);
+			if (!ordered.isEmpty()) {
+				applyDomainIps(host, ordered, expireAt);
+			}
+			_instance->proxyDomainResolved(host, ordered, expireAt);
 		});
 	}
 	_domainResolver->resolve(host);
@@ -462,7 +466,6 @@ void Instance::Private::applyDomainIps(
 			session->refreshOptions();
 		}
 	}
-	_instance->proxyDomainResolved(host, ips, expireAt);
 }
 
 void Instance::Private::setGoodProxyDomain(

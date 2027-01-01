@@ -11,7 +11,8 @@ class Session;
 namespace Nagram {
 
 [[nodiscard]] std::unique_ptr<Ui::TranslateProvider> CreateChatTranslateProvider(
-	not_null<History*> history);
+	not_null<History*> history,
+	Fn<QString()> ref = nullptr);
 // Uses the selected translation service whether or not chats do.
 [[nodiscard]] std::unique_ptr<Ui::TranslateProvider> CreatePageTranslateProvider(
 	not_null<Main::Session*> session);

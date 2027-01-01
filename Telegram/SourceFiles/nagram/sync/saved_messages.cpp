@@ -298,6 +298,7 @@ void SavedMessages::send(const MTPInputFile &file) {
 			MTPint(), // video_timestamp
 			MTPint()), // ttl_seconds
 		MTP_string(caption),
+		MTPVector<MTPTranscriptionTimestamp>(), // transcription_timestamps
 		MTP_long(randomId),
 		MTPReplyMarkup(),
 		MTP_vector<MTPMessageEntity>(

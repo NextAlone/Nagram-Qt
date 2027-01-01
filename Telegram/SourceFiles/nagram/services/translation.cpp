@@ -294,7 +294,7 @@ std::unique_ptr<Ui::TranslateProvider> CreateInteractiveTranslateProvider(
 		if (id.isEmpty()) {
 			return Ui::CreateTranslateProvider(session);
 		} else if (id == u"telegram"_q) {
-			return Ui::CreateMTProtoTranslateProvider(session);
+			return Ui::CreateMTProtoTranslateProvider(session, nullptr);
 		} else if (id == u"system"_q) {
 			if (Platform::IsTranslateProviderAvailable()) {
 				return Platform::CreateTranslateProvider();
