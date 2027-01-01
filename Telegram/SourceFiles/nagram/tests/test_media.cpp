@@ -4,11 +4,17 @@
 #include "nagram/media/sticker_gif_model.h"
 #include "base/basic_types.h"
 
+#ifdef Q_OS_WIN
+#include "nagram/media/photo_drag_win.h"
+#include <QtCore/QUrl>
+#endif // Q_OS_WIN
+
 #include <QtCore/QDir>
 #include <QtCore/QRect>
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <iostream>
 #include <map>
 #include <stdexcept>
@@ -37,6 +43,43 @@ void Require(bool condition, const char *message) {
 		throw std::runtime_error(message);
 	}
 }
+
+#ifdef Q_OS_WIN
+void TestPhotoDragFile() {
+	const auto descriptor = u"application/x-qt-windows-mime;"
+		u"value=\"FileGroupDescriptorW\""_q;
+	const auto contents = u"application/x-qt-windows-mime;"
+		u"value=\"FileContents\";index=0"_q;
+	auto image = QImage(2, 1, QImage::Format_RGB32);
+	image.fill(Qt::red);
+	auto mime = QMimeData();
+	mime.setImageData(image);
+	Nagram::Media::AddPhotoDragFile(mime, image, {});
+	const auto data = mime.data(descriptor);
+	const auto png = mime.data(contents);
+	auto group = FILEGROUPDESCRIPTORW();
+	Require(data.size() == qsizetype(sizeof(group)),
+		"missing photo file descriptor");
+	std::memcpy(&group, data.constData(), sizeof(group));
+	const auto &file = group.fgd[0];
+	Require(group.cItems == 1
+		&& QString::fromWCharArray(file.cFileName) == u"photo.png"_q
+		&& file.nFileSizeLow == DWORD(png.size())
+		&& !file.nFileSizeHigh
+		&& QImage::fromData(png, "PNG") == image
+		&& mime.hasImage() && !mime.hasUrls(),
+		"photo drag offers one PNG alongside the image");
+
+	const auto jpeg = QByteArray::fromHex("ffd8ffe00010ffd9");
+	Nagram::Media::AddPhotoDragFile(mime, image, jpeg);
+	Require(mime.data(contents) == jpeg, "photo drag preserves JPEG bytes");
+	auto document = QMimeData();
+	document.setUrls({ QUrl::fromLocalFile(u"C:/photo.jpg"_q) });
+	Nagram::Media::AddPhotoDragFile(document, image, jpeg);
+	Require(!document.hasFormat(descriptor) && !document.hasFormat(contents),
+		"a local file drag must not offer a second file");
+}
+#endif // Q_OS_WIN
 
 template <typename Type>
 void CheckDeviceOption(
@@ -984,6 +1027,9 @@ void TestGifEncoding() {
 } // namespace
 
 void TestMedia() {
+#ifdef Q_OS_WIN
+	TestPhotoDragFile();
+#endif // Q_OS_WIN
 	TestVoiceBitrate();
 	TestGroupCallRawAudio();
 	TestCoverAddress();
