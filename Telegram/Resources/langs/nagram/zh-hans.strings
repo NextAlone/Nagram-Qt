@@ -762,6 +762,8 @@
 "lng_nagram_filter_use_global" = "使用全局规则";
 "lng_nagram_filter_too_many" = "这里生效的规则过多（{amount} 条，上限 {limit} 条）。请停用或删除部分规则。";
 "lng_nagram_filter_scopes_invalid" = "已保存的对话和话题过滤设置无效，已被忽略。请导入一份有效配置来替换。";
+"lng_nagram_filter_rule_limit_tag" = "超限跳过";
+"lng_nagram_filter_rule_limit_hint" = "该规则在部分消息上触及正则计算上限并被跳过，建议拆分为多条更简单的规则。";
 "lng_nagram_inline_auto" = "按链接自动查询 inline 机器人";
 "lng_nagram_inline_auto_about" = "输入框里的文字命中已启用的规则时，整段文字会发给规则指定的机器人以显示结果。选择结果之前不会向对话发送任何内容。";
 "lng_nagram_inline_rules" = "inline 机器人规则";

@@ -6799,6 +6799,16 @@ QRect Message::countGeometry() const {
 	//} else if (!Adaptive::Wide() && !out() && !fromChannel() && st::msgPhotoSkip - (hmaxwidth - hwidth) > 0) {
 	//	contentLeft += st::msgPhotoSkip - (hmaxwidth - hwidth);
 	}
+	if (!centeredView && !hasRightLayout()) {
+		const auto &check = st::msgSelectionCheck;
+		const auto selectionReserve = (st::msgSelectionOffset + check.size) / 2
+			+ st::msgPadding.right()
+			+ st::historyScroll.deltax
+			+ check.width;
+		accumulate_min(
+			contentWidth,
+			std::max(width() - contentLeft - selectionReserve, st::msgMinWidth));
+	}
 	accumulate_min(contentWidth, maxWidth());
 	accumulate_min(contentWidth, int(_bubbleWidthLimit));
 	if (mediaWidth < contentWidth) {
@@ -6941,9 +6951,23 @@ int Message::resizeContentGetHeight(int newWidth) {
 	if (bubbleless()) {
 		contentWidth = bubblelessColumnWidth(newWidth);
 		layoutPlainLines(newWidth, contentWidth);
-	} else if (hasFromPhoto()) {
-		if (const auto size = rightActionSize()) {
-			contentWidth -= size->width() + (st::msgPhotoSkip - st::historyFastShareSize);
+	} else {
+		if (hasFromPhoto()) {
+			if (const auto size = rightActionSize()) {
+				contentWidth -= size->width() + (st::msgPhotoSkip - st::historyFastShareSize);
+			}
+		}
+		if (!centeredView && !hasRightLayout()) {
+			const auto contentLeft = st::msgMargin.left()
+				+ (hasFromPhoto() ? st::msgPhotoSkip : 0);
+			const auto &check = st::msgSelectionCheck;
+			const auto selectionReserve = (st::msgSelectionOffset + check.size) / 2
+				+ st::msgPadding.right()
+				+ st::historyScroll.deltax
+				+ check.width;
+			accumulate_min(
+				contentWidth,
+				std::max(newWidth - contentLeft - selectionReserve, st::msgMinWidth));
 		}
 	}
 	const auto column = bubble && bubbleless();

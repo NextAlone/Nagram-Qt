@@ -5,6 +5,8 @@
 #include <QtCore/QElapsedTimer>
 #include <QtCore/QJsonArray>
 #include <QtCore/QJsonDocument>
+#include <QtCore/QMutex>
+#include <QtCore/QMutexLocker>
 #include <QtCore/QSet>
 #include <QtCore/QUuid>
 
@@ -20,6 +22,34 @@ constexpr auto kMaxText = 16384;
 constexpr auto kMaxMatches = 256;
 constexpr auto kMaxWorkMs = 20;
 constexpr auto kMaxConfigBytes = 128 * 1024;
+constexpr auto kMaxWorkLimitEntries = 64;
+
+QMutex &WorkLimitMutex() {
+	static auto mutex = QMutex();
+	return mutex;
+}
+
+QSet<QString> &WorkLimitRules() {
+	static auto rules = QSet<QString>();
+	return rules;
+}
+
+QString RuleLimitKey(const QJsonObject &rule) {
+	const auto id = rule.value(u"id"_q).toString();
+	return !id.isEmpty() ? id : rule.value(u"title"_q).toString();
+}
+
+void RecordRuleWorkLimit(const QJsonObject &rule) {
+	const auto key = RuleLimitKey(rule);
+	if (key.isEmpty()) {
+		return;
+	}
+	const auto lock = QMutexLocker(&WorkLimitMutex());
+	auto &rules = WorkLimitRules();
+	if (rules.size() < kMaxWorkLimitEntries) {
+		rules.insert(key);
+	}
+}
 
 QRegularExpression Compile(const QJsonObject &rule) {
 	return Regex::Compile(
@@ -610,7 +640,7 @@ Result Apply(
 		if (!result.error.isEmpty()) {
 			break;
 		} else if (limited) {
-			// A rule over its regex budget is skipped, the others still apply.
+			RecordRuleWorkLimit(rule);
 			skipped = u"filter regex work limit in rule \"%1\""_q.arg(
 				rule.value(u"title"_q).toString());
 			continue;
@@ -631,6 +661,20 @@ Result Apply(
 	}
 	result.error = skipped;
 	return result;
+}
+
+bool RuleHitWorkLimit(const QJsonObject &rule) {
+	const auto key = RuleLimitKey(rule);
+	if (key.isEmpty()) {
+		return false;
+	}
+	const auto lock = QMutexLocker(&WorkLimitMutex());
+	return WorkLimitRules().contains(key);
+}
+
+void ClearRuleWorkLimits() {
+	const auto lock = QMutexLocker(&WorkLimitMutex());
+	WorkLimitRules().clear();
 }
 
 } // namespace Nagram::Filters

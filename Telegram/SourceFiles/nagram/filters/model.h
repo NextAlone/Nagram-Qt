@@ -72,6 +72,8 @@ inline constexpr auto kMaxRules = 32;
 	bool blocked,
 	bool outgoing,
 	const QString &searchable = QString());
+[[nodiscard]] bool RuleHitWorkLimit(const QJsonObject &rule);
+void ClearRuleWorkLimits();
 
 inline const auto kRules = Option<QByteArray>{
 	"nagram.filters", Scope::Account, QByteArray(),

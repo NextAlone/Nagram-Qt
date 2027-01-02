@@ -290,12 +290,20 @@ bool SaveRules(
 		const auto current = ReadFilters(session);
 		auto updated = current;
 		updated.insert(u"rules"_q, rules);
-		return Save(box, session, current, updated);
+		if (!Save(box, session, current, updated)) {
+			return false;
+		}
+		ClearRuleWorkLimits();
+		return true;
 	} else if (target.kind == Target::Kind::Scope) {
 		const auto current = ReadScope(session, target.peer, target.topic);
 		auto updated = current;
 		updated.insert(u"rules"_q, rules);
-		return SaveScope(box, session, current, updated);
+		if (!SaveScope(box, session, current, updated)) {
+			return false;
+		}
+		ClearRuleWorkLimits();
+		return true;
 	}
 	const auto before = ReadRaw(session);
 	auto raw = before;
@@ -309,6 +317,7 @@ bool SaveRules(
 		return false;
 	}
 	Write(session, before, raw);
+	ClearRuleWorkLimits();
 	return true;
 }
 
@@ -384,6 +393,12 @@ void RuleBox(
 		{ u"action"_q, u"mask"_q },
 		{ u"replacement"_q, QString() },
 	};
+	if (index < rules.size() && RuleHitWorkLimit(original)) {
+		box->addRow(object_ptr<Ui::FlatLabel>(
+			box,
+			tr::lng_nagram_filter_rule_limit_hint(),
+			st::boxLabel));
+	}
 	const auto field = [&](rpl::producer<QString> label, QString key, int maximum) {
 		box->addRow(object_ptr<Ui::FlatLabel>(box, std::move(label), st::boxLabel));
 		const auto input = box->addRow(object_ptr<Ui::InputField>(
@@ -499,11 +514,15 @@ void AddRuleRows(
 		const QJsonArray &rules) {
 	for (auto i = 0; i < rules.size(); ++i) {
 		const auto rule = rules[i].toObject();
+		const auto limited = RuleHitWorkLimit(rule);
 		AddRow(rows, QString::number(i + 1) + u". "_q
 			+ rule.value(u"title"_q).toString()
 			+ (rule.value(u"enabled"_q).toBool()
 				? QString()
-				: u" · "_q + tr::lng_nagram_config_off(tr::now)), [=] {
+				: u" · "_q + tr::lng_nagram_config_off(tr::now))
+			+ (limited
+				? u" · "_q + tr::lng_nagram_filter_rule_limit_tag(tr::now)
+				: QString()), [=] {
 			box->uiShow()->showBox(Box(RuleBox, session, target, rules, i));
 		});
 	}

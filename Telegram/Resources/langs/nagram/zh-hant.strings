@@ -762,6 +762,8 @@
 "lng_nagram_filter_use_global" = "使用全域規則";
 "lng_nagram_filter_too_many" = "這裡生效的規則過多（{amount} 條，上限 {limit} 條）。請停用或刪除部分規則。";
 "lng_nagram_filter_scopes_invalid" = "已儲存的對話和話題過濾設定無效，已被忽略。請匯入一份有效設定來取代。";
+"lng_nagram_filter_rule_limit_tag" = "超限略過";
+"lng_nagram_filter_rule_limit_hint" = "此規則在部分訊息上觸及正規表示式計算上限並被略過，建議拆分為多條更簡單的規則。";
 "lng_nagram_inline_auto" = "依連結自動查詢 inline 機器人";
 "lng_nagram_inline_auto_about" = "輸入框裡的文字符合已啟用的規則時，整段文字會傳給規則指定的機器人以顯示結果。選擇結果之前不會向對話傳送任何內容。";
 "lng_nagram_inline_rules" = "inline 機器人規則";

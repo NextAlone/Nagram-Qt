@@ -7,7 +7,7 @@ namespace {
 
 [[nodiscard]] QString LimitPrefix() {
 	return QStringLiteral(
-		"(*NO_JIT)(*LIMIT_MATCH=10000)(*LIMIT_DEPTH=64)(*LIMIT_HEAP=1024)");
+		"(*NO_JIT)(*LIMIT_MATCH=200000)(*LIMIT_DEPTH=64)(*LIMIT_HEAP=1024)");
 }
 
 // PCRE2 reads "&&" in a class as two literals, Java reads an intersection.

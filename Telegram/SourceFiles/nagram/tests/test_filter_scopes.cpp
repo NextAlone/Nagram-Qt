@@ -438,6 +438,7 @@ void TestRegexBudget() {
 		Account(true, slow(2)), Global(slow(1)), scopes, peer, u"7"_q);
 	Require(resolved.error.isEmpty() && resolved.count == 4,
 		"four slow rules must resolve");
+	ClearRuleWorkLimits();
 	clock.restart();
 	const auto text = QString(8000, u'a') + u'!';
 	const auto result = Apply(
@@ -446,6 +447,11 @@ void TestRegexBudget() {
 		"slow rules in four layers exceeded the bounded test duration");
 	Require(!result.error.isEmpty() && result.text.text == text,
 		"slow rules must report the limit and keep the original text");
+	Require(RuleHitWorkLimit(slow(1).at(0).toObject()),
+		"rule that hit the regex limit must be recorded");
+	ClearRuleWorkLimits();
+	Require(!RuleHitWorkLimit(slow(1).at(0).toObject()),
+		"clearing work limits must reset recorded rules");
 }
 
 } // namespace

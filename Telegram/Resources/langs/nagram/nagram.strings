@@ -766,6 +766,8 @@ Telegram/cmake/td_lang.cmake. Every key uses the lng_nagram_ prefix.
 "lng_nagram_filter_use_global" = "Use global rules";
 "lng_nagram_filter_too_many" = "Too many rules apply here ({amount} of {limit}). Turn off or remove some rules.";
 "lng_nagram_filter_scopes_invalid" = "The saved chat and topic filter settings are invalid and are ignored. Import a valid configuration to replace them.";
+"lng_nagram_filter_rule_limit_tag" = "Limit reached";
+"lng_nagram_filter_rule_limit_hint" = "This rule hit the regex work limit and was skipped on some messages. Consider splitting it into simpler rules.";
 "lng_nagram_inline_auto" = "Query inline bots for links automatically";
 "lng_nagram_inline_auto_about" = "When the text in the message field matches an enabled rule, the whole text is sent to that rule's bot to show results. Nothing is sent to the chat until you choose a result.";
 "lng_nagram_inline_rules" = "Inline bot rules";
