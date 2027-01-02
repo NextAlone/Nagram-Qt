@@ -143,9 +143,18 @@ void ApplyInfoOptions(
 QString WithBubbleId(
 		const QString &date,
 		const HistoryView::BottomInfo::Data &data) {
-	return (date.isEmpty() || !data.nagramMessageId)
-		? date
-		: date + u" | "_q + QString::number(data.nagramMessageId.bare);
+	if (date.isEmpty()
+		|| !data.nagramMessageId
+		|| (data.flags & HistoryView::BottomInfo::Data::Flag::NameLine)) {
+		return date;
+	}
+	return date + u" | "_q + QString::number(data.nagramMessageId.bare);
+}
+
+QString PlainHoverMessageId(not_null<HistoryItem*> item) {
+	return ShowsMessageId(item, MessageIdPlace::Bubble)
+		? (u"#"_q + QString::number(item->id.bare))
+		: QString();
 }
 
 void LayoutForwards(

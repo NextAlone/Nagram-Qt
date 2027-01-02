@@ -9,6 +9,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "nagram/interface/options.h"
 #include "nagram/messages/reactions.h"
 #include "nagram/messages/content.h"
+#include "nagram/messages/format.h"
 
 #include "api/api_suggest_post.h"
 #include "api/api_transcribes.h"
@@ -2343,6 +2344,49 @@ void Message::draw(QPainter &p, PaintContext context) const {
 	paintPlainLines(p, context);
 	if (hasPlainNameLine()) {
 		paintNameLine(p, context);
+	}
+	if (bubbleless()
+		&& !selectionModeResult.progress
+		&& delegate()->elementUnderCursor(this)) {
+		const auto idText = Nagram::Messages::PlainHoverMessageId(item);
+		if (!idText.isEmpty()) {
+			const auto &font = st::msgDateFont;
+			const auto idWidth = font->width(idText);
+			const auto right = bubblelessColumnLeft()
+				+ bubblelessColumnWidth(width());
+			const auto left = right - idWidth;
+			const auto inNameLine = hasPlainNameLine();
+			const auto y = inNameLine
+				? (plainHeaderGeometry().y()
+					+ plainReplyHeight()
+					+ st::msgNameFont->ascent
+					- font->ascent)
+				: (g.top() + (st::msgFont->height - font->height) / 2);
+			const auto needPill = !inNameLine
+				|| (left < rect::right(nameLineLayout().time)
+					+ st::nameLineTimeSkip);
+			if (left >= bubblelessColumnLeft()) {
+				if (needPill) {
+					const auto padX = st::msgDateImgPadding.x();
+					const auto padY = st::msgDateImgPadding.y();
+					const auto pill = QRect(
+						left - padX,
+						y - padY,
+						idWidth + 2 * padX,
+						font->height + 2 * padY);
+					auto hq = PainterHighQualityEnabler(p);
+					p.setPen(Qt::NoPen);
+					p.setBrush(context.st->msgServiceBg());
+					const auto radius = pill.height() / 2.;
+					p.drawRoundedRect(pill, radius, radius);
+				}
+				p.setFont(font);
+				p.setPen(needPill
+					? context.st->msgServiceFg()
+					: stm->msgDateFg);
+				p.drawText(left, y + font->ascent, idText);
+			}
+		}
 	}
 
 	if (const auto reply = Get<Reply>()) {

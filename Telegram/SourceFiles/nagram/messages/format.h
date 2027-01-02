@@ -23,6 +23,7 @@ void ApplyInfoOptions(
 [[nodiscard]] QString WithBubbleId(
 	const QString &date,
 	const HistoryView::BottomInfo::Data &data);
+[[nodiscard]] QString PlainHoverMessageId(not_null<HistoryItem*> item);
 void LayoutForwards(
 	Ui::Text::String &text,
 	const HistoryView::BottomInfo::Data &data);

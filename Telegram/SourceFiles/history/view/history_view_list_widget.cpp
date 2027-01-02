@@ -3733,7 +3733,7 @@ void ListWidget::paintEvent(QPaintEvent *e) {
 				context.reactionInfo
 					= _reactionsManager->currentReactionPaintInfo();
 			}
-			context.outbg = view->hasOutLayout();
+			context.outbg = view->hasOutLayout() && !view->bubbleless();
 			const auto selection = itemRenderSelection(view);
 			context.selection = selection.selection;
 			context.fullMessageSelected = selection.fullMessageSelected;

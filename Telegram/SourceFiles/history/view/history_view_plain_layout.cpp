@@ -67,7 +67,6 @@ QRect Element::plainUserpicGeometry() const {
 bool Message::computeBubbleless() const {
 	const auto item = data();
 	return delegate()->elementBubblelessIncoming()
-		&& !hasOutLayout()
 		&& !item->isEmpty()
 		&& !item->isFakeAboutView()
 		&& !item->isSponsored()
