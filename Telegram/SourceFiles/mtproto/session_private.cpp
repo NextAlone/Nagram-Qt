@@ -1548,6 +1548,9 @@ void SessionPrivate::handleReceived() {
 			DEBUG_LOG(("MTP Info: will send %1 acks, ids: %2").arg(toAckSize).arg(LogIdsVector(_ackRequestData)));
 			_sessionData->queueSendAnything(kAckSendWaiting);
 		}
+		if (!_resendRequestData.isEmpty()) {
+			_sessionData->queueSendAnything();
+		}
 
 		auto lock = QReadLocker(_sessionData->haveReceivedMutex());
 		const auto receivedCount = _sessionData->haveReceivedMessages().size();
@@ -1954,7 +1957,9 @@ SessionPrivate::HandleResult SessionPrivate::handleOneReceived(
 			_ackRequestData.push_back(resMsgId);
 		} else {
 			DEBUG_LOG(("Message Info: answer message %1 was not received, requesting...").arg(resMsgId.v));
-			_resendRequestData.push_back(resMsgId);
+			if (!ranges::contains(_resendRequestData, resMsgId)) {
+				_resendRequestData.push_back(resMsgId);
+			}
 		}
 	} return HandleResult::Success;
 
@@ -1976,7 +1981,9 @@ SessionPrivate::HandleResult SessionPrivate::handleOneReceived(
 			_ackRequestData.push_back(resMsgId);
 		} else {
 			DEBUG_LOG(("Message Info: answer message %1 was not received, requesting...").arg(resMsgId.v));
-			_resendRequestData.push_back(resMsgId);
+			if (!ranges::contains(_resendRequestData, resMsgId)) {
+				_resendRequestData.push_back(resMsgId);
+			}
 		}
 	} return HandleResult::Success;
 
