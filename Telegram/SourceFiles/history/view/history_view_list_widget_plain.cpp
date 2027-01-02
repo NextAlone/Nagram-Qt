@@ -180,9 +180,10 @@ bool ListWidget::continuePlainRun(
 		&& (std::abs(minute - run.startMinute) < kPlainRunLimitMinutes);
 	const auto result = attached
 		&& (previous->hasOutLayout() == out)
-		&& inTime
-		&& !previous->hasPlainReply()
-		&& !next->hasPlainReply();
+		&& (out
+			|| (inTime
+				&& !previous->hasPlainReply()
+				&& !next->hasPlainReply()));
 	if (!result) {
 		run.startMinute = minute;
 	}
